@@ -27,11 +27,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -56,17 +51,18 @@ proto = [
 convert = [
     "omle-convert",
 ]
+# >=0.5.3: the first release with cp315 wheels. Without the floor, a resolver
+# backtracking to an older release would fall back to a source build of the
+# C++ extension on Python 3.15.
 runtime = [
-    "omle-runtime",
+    "omle-runtime>=0.5.3",
 ]
-# Deliberately not in [all]; install it explicitly as omle[server].
-# omle-server publishes wheels only for macosx_11_0_arm64,
-# manylinux_2_28_x86_64 and win_amd64 -- no linux-aarch64, which every other
-# component covers. Inside [all] that gap turns into a source build of the
-# C++ server (gRPC, Drogon, OpenSSL) on any uncovered platform, so a plain
-# `pip install omle[all]` would fail there rather than skip one component.
+# >=0.5.1: the first release with a manylinux_2_28_aarch64 wheel. Without the
+# floor, a resolver backtracking to an older release would fall back to a
+# source build of the C++ server (gRPC, Drogon, OpenSSL) on linux-aarch64,
+# which fails rather than installing.
 server = [
-    "omle-server",
+    "omle-server>=0.5.1",
 ]
 spark = [
     "omle-spark",
@@ -74,10 +70,12 @@ spark = [
 viewer = [
     "omle-viewer",
 ]
-# Everything that has a wheel everywhere. See [server] for the exclusion.
+# Every component. omle-server joined once 0.5.1 added linux-aarch64, the one
+# platform it lacked that the others cover; see [server] for the floor.
 all = [
     "omle-convert",
-    "omle-runtime",
+    "omle-runtime>=0.5.3",
+    "omle-server>=0.5.1",
     "omle-spark",
     "omle-viewer",
 ]
