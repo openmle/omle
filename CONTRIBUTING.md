@@ -161,7 +161,7 @@ a stale `docs/` before review rather than after.
 
 ## Tests and CI
 
-`.github/workflows/test.yml` runs `pytest` on Python 3.10 through 3.14 for every
+`.github/workflows/test.yml` runs `pytest` on Python 3.10 through 3.15 for every
 push and pull request. `.github/workflows/publish.yml` additionally runs the
 suite against the *built wheel* before publishing, which catches packaging
 problems that a source-tree test run cannot.
