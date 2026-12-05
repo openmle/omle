@@ -57,7 +57,7 @@ pip install "omle[server]"    # REST + gRPC inference server
 pip install "omle[spark]"     # Spark ML integration
 pip install "omle[viewer]"    # interactive model viewer
 
-# Everything except the server
+# Everything
 pip install "omle[all]"
 ```
 
