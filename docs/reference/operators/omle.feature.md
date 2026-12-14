@@ -1031,6 +1031,8 @@ Hash numeric, boolean and string columns into a fixed-width feature vector.
 
 Generate polynomial and interaction features from the flattened numeric feature space.
 
+Each output column is the product of the logical input columns, each raised to a non-negative integer power. The powers come from the powers attribute when it is present; otherwise they are generated from the degree attributes, in scikit-learn's order.
+
 ### Inputs
 
 | Name | Required | Variadic | Kind(s) | Shape Constraints |
@@ -1045,12 +1047,13 @@ Generate polynomial and interaction features from the flattened numeric feature 
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `min_degree` | int | no | 0 |  |
-| `max_degree` | int | yes |  |  |
-| `interaction_only` | bool | no | False |  |
-| `include_bias` | bool | no | True |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `powers` | tensor_like | no |  |  | Since 0.2. An integer tensor [K, F]: output column k is the product over logical input columns f of x_f ** powers[k, f] (x ** 0 = 1, a missing x included). When present it defines the output alone and the degree attributes are ignored. |
+| `min_degree` | int | no | 0 |  |  |
+| `max_degree` | int | no |  |  | Required unless powers is present. |
+| `interaction_only` | bool | no | False |  |  |
+| `include_bias` | bool | no | True |  |  |
 
 ### Validation Rules
 
@@ -1058,18 +1061,19 @@ Generate polynomial and interaction features from the flattened numeric feature 
 - Each rank-1 input contributes one logical input column.
 - Each rank-2 input contributes its trailing column dimension logical input columns in order.
 - The operator first forms the flattened feature space from all logical input columns, then generates polynomial and interaction features over that full space.
+- Either powers or max_degree must be present.
+- powers, when present, must be an integer tensor of shape [K, F] with F the number of logical input columns and every entry >= 0; the output is [N, K].
 - min_degree must be >= 0.
 - max_degree must be >= 0.
 - max_degree must be >= min_degree.
-- If include_bias = false, the constant bias term is omitted.
-- If interaction_only = true, only interaction terms with distinct logical input columns are produced.
-- Output feature count and ordering follow the fitted polynomial expansion definition.
+- Without powers, the output columns are, in order: the constant 1 if include_bias = true; then for each degree d from max(1, min_degree) to max_degree, every multiset of d logical input columns (every set of d distinct columns if interaction_only = true), as sorted index tuples in lexicographic order, each column the product of its members. This is scikit-learn's PolynomialFeatures order: for F = 2 and max_degree = 2, [1, x0, x1, x0^2, x0 x1, x1^2].
+- min_degree = 0 is the same as min_degree = 1: the constant column is governed by include_bias alone, and appears at most once.
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.preprocessing.PolynomialFeatures.
+- Equivalent source operators: sklearn.preprocessing.PolynomialFeatures; pyspark.ml.feature PolynomialExpansion and Interaction (as powers).
 - Coverage notes: exact for fitted polynomial and interaction feature generation semantics.
-- Lowering notes: The operator preserves sklearn-compatible output ordering.
+- Lowering notes: write powers (scikit-learn's powers_) where the source has them, so the output does not depend on the generated order; a source whose term order differs from scikit-learn's (Spark's PolynomialExpansion) must write powers.
 
 ---
 

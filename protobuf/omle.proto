@@ -2093,13 +2093,13 @@ message Attribute {
 // PostTransform is shared by multiple structured model bodies and applies
 // after the raw score or aggregated value has been computed.
 enum PostTransform {
-  // Unspecified post-transform.
+  // Unspecified post-transform: the same as IDENTITY.
   POST_TRANSFORM_UNSPECIFIED = 0;
 
   // No transform.
   IDENTITY = 1;
 
-  // Sigmoid transform.
+  // Sigmoid transform: 1 / (1 + exp(-x)).
   SIGMOID = 2;
 
   // Sigmoid with binary probability expansion.
@@ -2111,25 +2111,30 @@ enum PostTransform {
   // Softmax transform.
   SOFTMAX = 4;
 
-  // Logit transform.
+  // LOGIT, PROBIT, CLOGLOG, CAUCHIT and LOGLOG each name a GLM link
+  // function g, and the post-transform applies its inverse, mapping a
+  // linear predictor to a mean: g^-1(x).
+
+  // Inverse of the logit link: 1 / (1 + exp(-x)), the same as SIGMOID.
   LOGIT = 5;
 
-  // Probit transform.
+  // Inverse of the probit link: the standard normal CDF,
+  // Phi(x) = erfc(-x / sqrt(2)) / 2.
   PROBIT = 6;
 
-  // Exponential transform.
+  // Exponential transform: exp(x), the inverse of the log link.
   //
   // Common for Poisson regression, Cox regression, and similar
   // non-classification models where the natural output is exp(score).
   EXP = 7;
 
-  // Complementary log-log inverse link.
+  // Inverse of the complementary log-log link: 1 - exp(-exp(x)).
   CLOGLOG = 8;
 
-  // Cauchit inverse link.
+  // Inverse of the cauchit link: 1/2 + atan(x) / pi.
   CAUCHIT = 9;
 
-  // Log-log inverse link.
+  // Inverse of the log-log link: exp(-exp(-x)).
   LOGLOG = 10;
 }
 

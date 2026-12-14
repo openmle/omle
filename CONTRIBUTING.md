@@ -129,7 +129,7 @@ Document user-visible rules in `docs/validation-rules.md`.
 
 Run `ruff check .` before pushing; `ruff check --fix .` handles most findings.
 Configuration lives in `[tool.ruff]` in `pyproject.toml`, and CI runs it on
-every push.
+every push. The dev extra pins `ruff` to the version of the `ruff-pre-commit` hook in `.pre-commit-config.yaml`, so a local `ruff check` and CI agree; change the two together.
 
 Two deliberate notes on how far the enforcement goes:
 

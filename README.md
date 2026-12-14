@@ -17,6 +17,7 @@ Spark ML ─────┤                         ├─► C/C++
 XGBoost ──────┤                         ├─► Java/Scala
 LightGBM ─────┼──► OMLE (.omle) ────────┼─► Spark
 CatBoost ─────┤                         ├─► JavaScript
+statsmodels ──┤                         │
 ... ──────────┘                         ├─► REST / gRPC
                                         └─► ...
 ```
@@ -75,7 +76,7 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 ```python
 from omle import export_omle
 
-# scikit-learn, XGBoost, LightGBM, CatBoost
+# scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels results
 export_omle(
     sklearn_pipeline,
     "model.omle",
@@ -175,6 +176,7 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 | XGBoost | Available | scikit-learn wrappers, native `Booster`, JSON models |
 | LightGBM | Available | scikit-learn wrappers, native `Booster`, text models |
 | CatBoost | Available | scikit-learn wrappers, native models, CBM and JSON |
+| statsmodels | Available | Fitted results of the linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
 | mlxtend | Available | Association rules (`apriori` / `fpgrowth` / `fpmax` → `association_rules`) |
 | PMML | Planned | Interoperability and compatibility use cases |
 | ... | Planned | Additional frameworks and model ecosystems |

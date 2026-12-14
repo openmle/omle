@@ -130,7 +130,7 @@ _(none)_
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel.
+- Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel; statsmodels OLS/WLS/GLS/RLM/QuantReg, GLM/GEE/GLMGam (the inverse link as post_transform where one exists, else a Derive after the node), Logit/Probit/MNLogit and the count models, each from its design matrix.
 - Coverage notes: exact for coefficients and intercept. Probability output is available when the body task_type is binary or multiclass classification. weight_covariance and noise_precision carry the Bayesian posterior and are optional.
 - Lowering notes: keep the source framework's coefficient layout — 1-D for regression and binary classification, 2-D [n_classes, n_features] for multiclass — and let n_outputs follow from it.
 - Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required.
