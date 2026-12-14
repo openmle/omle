@@ -1,7 +1,7 @@
 {
   "registry_type": "functions",
   "registry_version": "0.1",
-  "description": "Shared metadata and rule tables for OMLE function registries v0.1.",
+  "description": "Shared metadata and rule tables for OMLE function registries.",
   "parameter_conventions": {
     "arguments": "Positional inputs in declaration order.",
     "optional_parameters": "Optional named keyword arguments that follow the positional list and are passed by name, not by position.",

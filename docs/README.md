@@ -41,6 +41,16 @@ Named graph values use the leading dimension:
 
 where `N` is the batch size.
 
+### Numeric Precision
+
+The precision a model computes in is part of the model, not of the data it is given. A producer records the source framework's precision in the model's declared types, and a consumer computes exactly that:
+
+- **Inputs.** A consumer converts each supplied input to its `InputSpec` dtype before evaluation: FLOAT32 data given to a FLOAT64 input is widened, FLOAT64 data given to a FLOAT32 input is narrowed. The dtype of the caller's array never changes the computation.
+- **Nodes.** A floating-point result's dtype follows the operator's type rule. `promote_to_float` gives FLOAT32 when every numeric input of the node is FLOAT32, and FLOAT64 otherwise. A consumer must not compute a node, or read one of its constants, at lower precision than that; a FLOAT64 constant is used at full width.
+- **Steps at lower precision.** Where the source framework computes a step in float32 (Spark's ALS multiplies its factors in float32, for instance), the producer says so explicitly with `Cast` nodes around that step.
+
+Within this contract two conforming consumers can still differ in the last bits, from the order of floating-point operations and the rounding of library functions such as `exp`; they must not differ by computing at a different precision.
+
 ### Structured Models
 
 Classical ML models can use dedicated structured representations rather than being reduced entirely to low-level arithmetic operators.
@@ -87,7 +97,7 @@ The protobuf schema ([`protobuf/omle.proto`](../protobuf/omle.proto)) defines th
 - `CompositeNode` / `NameAlias` — scoped subgraphs with explicit name binding
 - `Expression` / `Apply` — elementwise tensor expression DSL
 - `Predicate` — boolean predicate trees for trees and predicates
-- `Tree` / `TreeEnsemble` / `Linear` / `NaiveBayes` / `Clustering` / `SVM` / `NeuralNetwork` / `AnomalyDetection` — structured model bodies
+- `Tree` / `TreeEnsemble` / `Linear` / `NaiveBayes` / `Clustering` / `SVM` / `NeuralNetwork` / `AnomalyDetection` — structured model bodies. A Gaussian mixture stores its covariances as the covariances themselves, with optional precision Cholesky factors, a choice of factorization (Cholesky, or eigendecomposition with a pseudo-inverse as Spark uses) and Spark's density-space posterior epsilon
 - `Tensor` / `TensorRef` / `TensorType` / `SparseTensor` / `CSRMatrix` — tensor storage, references, and type contracts
 
 The features deferred beyond the current version are listed in the "restrictions" comment block at the top of [`protobuf/omle.proto`](../protobuf/omle.proto), which is the authoritative list.
@@ -102,15 +112,15 @@ The generated per-operator reference is linked below.
 
 Trained model families. Most carry a dedicated protobuf message that preserves the model's own semantics; the rest carry their parameters as typed attributes.
 
-- [`omle.ml`](reference/operators/omle.ml.md) — trees, ensembles, linear, SVM, neural networks, naive Bayes, clustering, KNN, anomaly detection
+- [`omle.ml`](reference/operators/omle.ml.md) — trees, ensembles, linear, SVM, neural networks, naive Bayes, clustering (with optional per-cluster scores: mixture probabilities or center distances), KNN, anomaly detection, association rules
 
 ### Feature and Graph Operators
 
 Everything around the model: preprocessing before it, and aggregation, voting, and score selection after it.
 
 - [`omle.core`](reference/operators/omle.core.md) — structural manipulation, expression evaluation, reductions, voting
-- [`omle.feature`](reference/operators/omle.feature.md) — preprocessing transformers such as scalers, encoders, imputers, and decomposition
-- [`omle.text`](reference/operators/omle.text.md) — text normalization, tokenization, vectorization, and embeddings
+- [`omle.feature`](reference/operators/omle.feature.md) — preprocessing transformers such as scalers, encoders, feature hashing, imputers, decomposition and topic models
+- [`omle.text`](reference/operators/omle.text.md) — text normalization (full Unicode case mapping), tokenization (Unicode word characters for `(?u)` patterns), hashed and counted vectorization, and embeddings
 
 The registry is authored as one file per namespace under `registries/operators/namespaces/`, merged at build time into `omle/registry/operators.json` inside the installed package.
 
@@ -122,21 +132,45 @@ The elementwise primitives available inside `Expression`.
 
 Each entry declares argument types, return type rules, null propagation semantics, and measure-level derivation.
 
-- [`omle.functions`](reference/functions/omle.functions.md) — arithmetic, comparison, logical, math, conditional, null handling, string, date, type conversion, and value mapping
+- [`omle.functions`](reference/functions/omle.functions.md) — arithmetic, comparison, logical, math (including trigonometric and hyperbolic functions, `expm1`, `hypot`, and both rounding rules: `round` ties away from zero, `rint` ties to even), conditional, null handling, string (including `replace`), date, type conversion, and value mapping
 
 ## Versioning
 
 OMLE uses three independently versioned axes:
 
-- **Format version** (`ModelMetadata.format_version`) — the wire format, currently `0.1.0`. It moves only when `omle.proto` changes.
-- **Namespace versions** (`NamespaceImport.version`) — operator and function sets, currently `0.1`, one version per namespace. Adding an operator bumps its namespace and leaves the format version unchanged.
+- **Format version** (`ModelMetadata.format_version`) — the wire format. Its current value is stated once, in the header of [`omle.proto`](../protobuf/omle.proto) (`// Format version: …`), and moves only when `omle.proto` changes.
+- **Namespace versions** (`NamespaceImport.version`) — operator and function sets, one version per namespace, stated in the `version` field of each namespace file under [`registries/`](../registries). Adding an operator bumps its namespace and leaves the format version unchanged.
 - **Producer version** (`ModelMetadata.producer_version`) — the release of the tool that produced the model and may move with every tool release.
 
 Compatibility is determined by evidence before declaration.
 
 A model containing verification cases records what its producer computed. A consumer that reproduces those outputs has demonstrated that it can read the model correctly and should not reject it solely because of the declared version.
 
-When a model contains no verification cases, the declared version becomes the primary compatibility signal.
+When a model contains no verification cases, the declared version becomes the primary compatibility signal:
+
+- **An older MINOR, newer tool:** read with its original meaning, without a warning. A MINOR that changes what an older document's content means defines how such a document is read, and every consumer applies that rule (Python's `omle.upgrade_model`, omle-runtime's loader and omle.js's `upgradeModel` share the same steps).
+- **A newer MINOR, older tool:** the tool says so, because the document may use fields it cannot see, and it then loads the model or refuses it as it chooses.
+- **Another MAJOR:** not compatible.
+
+### Changes in 0.2
+
+The format and every namespace moved from 0.1 to 0.2. A 0.1 model is read by 0.2 tools with its 0.1 meaning, without a warning. Two things a 0.1 document can contain are read differently in 0.2, and a 0.1 document is rewritten on reading:
+
+- `GaussianMixtureClustering.covariances` held each component's precision Cholesky factor for FULL (and for tied, written as FULL), which 0.2 keeps in `precisions_cholesky`, and for SPHERICAL each component's variance repeated across the features, `[K, F]` where 0.2 has `[K]`.
+- `HashingVectorizer` without `hash_function` meant MurmurHash3 x86_32, seed 42, and the non-negative remainder (Spark's `HashingTF`).
+
+Three statements of the 0.1 text were never what any 0.1 producer or consumer did, and 0.2 corrects them without a compatibility rule: `round` was described as rounding ties to even, but its only 0.1 producer (Spark SQL `ROUND`) and the 0.1 runtime round them away from zero; `mod` was described as the remainder of floor division, but its only 0.1 producer (Spark SQL `%` and `MOD`) and the 0.1 runtime take the remainder with the sign of the dividend; and `Tokenizer` was described as splitting on Unicode whitespace where Spark, its only source, splits on ASCII whitespace.
+
+`map_values` took its default as a named parameter, which `Apply` cannot carry: its arguments are positional. In 0.2 an odd argument after the pairs is the default, and a missing `x` is handled by wrapping the call.
+
+The rest of 0.2 is additive, or defines what 0.1 left open in the way its producers meant; a 0.2 consumer can give a 0.1 model better results than the 0.1 runtime did (NMF, LDA and the naive Bayes and Normalizer defaults followed scikit-learn and Spark only approximately there), never different ones by design.
+
+- **Format:** the numeric precision rule (an `InputSpec` dtype is the precision the model computes in; FLOAT64 constants are never narrowed). `GaussianMixtureClustering.covariances` holds the covariances themselves, and gains `precisions_cholesky`, `factorization` and `probability_epsilon`. `GaussianNaiveBayes` variance epsilon defaults to 0.
+- **Operators added:** `omle.feature/FeatureHasher`, `omle.ml/AssociationRules`; Clustering gains an optional scores output.
+- **Operator attributes added:** LatentDirichletAllocation (`initial_doc_topic`, `max_doc_update_iter`, `mean_change_tol`, `phi_norm_epsilon`, `empty_document`, `digamma`), Normalizer (`p`, `zero_threshold`), NMF (`l1_reg`, `l2_reg`), KNNImputer (`distance_formula`), HashingVectorizer (`seed`, `index_rule`; `hash_function` now required), Tokenizer and RegexTokenizer (`lowercase`).
+- **Meanings changed:** NMF is each row's exact non-negative least-squares code; case mapping is full Unicode, with Greek final sigma; `(?u)` token patterns match Unicode word characters.
+- **Meanings defined where 0.1 left them open:** `Median` of an even count is the mean of the two middle values; a `KNNImputer` column with no training value imputes 0 under `keep_empty_features` and null otherwise; the `trim` function removes spaces (U+0020), as SQL `TRIM` does, and the `Trim` operator ASCII whitespace; `cast`, `div`, `floordiv` and `mod` by zero, and the date and distribution functions, are specified in full.
+- **Functions added:** `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `expm1`, `hypot`, `rint`, `replace`. `round` now rounds ties away from zero (`rint` rounds them to even).
 
 The normative rule is documented on `format_version` in [`protobuf/omle.proto`](../protobuf/omle.proto).
 

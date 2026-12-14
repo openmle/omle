@@ -36,6 +36,7 @@ OMLE provides:
 - **Compact Protocol Buffers serialization**
 - **Embedded verification, warm-up, and sample data**
 - **Versioned operators and functions**
+- **Precision as part of the model**: a model declares the precision it computes in, and every conforming runtime computes exactly that
 - **Cross-language inference**
 
 OMLE uses a hybrid representation combining a logical schema, an operator graph, and structured model definitions where preserving ML semantics matters.
@@ -170,10 +171,11 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 | Framework | Status | Notes |
 |---|---|---|
 | scikit-learn | Available | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
-| Spark ML | Available | Fitted pipelines, native Spark ML operators, XGBoost4J, SynapseML LightGBM |
+| Spark ML | Available | Every saved Spark ML model and transformer class (pipelines, `RFormula`, `SQLTransformer`, LDA, ALS, FPGrowth, LSH, …), XGBoost4J, SynapseML LightGBM |
 | XGBoost | Available | scikit-learn wrappers, native `Booster`, JSON models |
 | LightGBM | Available | scikit-learn wrappers, native `Booster`, text models |
 | CatBoost | Available | scikit-learn wrappers, native models, CBM and JSON |
+| mlxtend | Available | Association rules (`apriori` / `fpgrowth` / `fpmax` → `association_rules`) |
 | PMML | Planned | Interoperability and compatibility use cases |
 | ... | Planned | Additional frameworks and model ecosystems |
 

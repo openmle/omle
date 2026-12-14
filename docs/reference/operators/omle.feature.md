@@ -1,8 +1,8 @@
 # omle.feature — Operators
 
-_Feature preprocessing operators for OMLE v0.1._
+_Feature preprocessing operators for OMLE._
 
-**Registry version:** 0.1
+**Registry version:** 0.2
 
 ## Operators
 
@@ -12,7 +12,7 @@ _Feature preprocessing operators for OMLE v0.1._
 | [`MinMaxScaler`](#minmaxscaler) | scaling | generic | Rescale numeric inputs into a configured target range. |
 | [`RobustScaler`](#robustscaler) | scaling | generic | Scale numeric inputs using fitted robust center and scale statistics. |
 | [`MaxAbsScaler`](#maxabsscaler) | scaling | generic | Scale numeric inputs by the fitted maximum absolute value per feature. |
-| [`Normalizer`](#normalizer) | scaling | generic | Normalize rows according to a selected norm over the combined logical feature space. |
+| [`Normalizer`](#normalizer) | scaling | generic | Divide each row by its l1, l2, max or general p-norm over the combined logical feature space. |
 | [`PowerTransformer`](#powertransformer) | scaling | generic | Apply a fitted power transform independently to numeric feature inputs. |
 | [`QuantileTransformer`](#quantiletransformer) | scaling | generic | Apply a fitted quantile-based transform independently to numeric feature inputs. |
 | [`Bucketizer`](#bucketizer) | binning | generic | Map numeric inputs to ordinal bucket indices feature-wise. |
@@ -27,13 +27,14 @@ _Feature preprocessing operators for OMLE v0.1._
 | [`TargetEncoder`](#targetencoder) | encoding | generic | Map one or more categorical input columns to precomputed target-encoding values. |
 | [`LabelBinarizer`](#labelbinarizer) | encoding | generic | Binarize labels in a one-vs-all fashion. |
 | [`MultiLabelBinarizer`](#multilabelbinarizer) | encoding | generic | Convert per-row label sets to a binary indicator matrix. |
+| [`FeatureHasher`](#featurehasher) | encoding | generic | Hash numeric, boolean and string columns into a fixed-width feature vector. |
 | [`PolynomialFeatures`](#polynomialfeatures) | basis_expansion | generic | Generate polynomial and interaction features from the flattened numeric feature space. |
 | [`TruncatedSVD`](#truncatedsvd) | dimensionality_reduction | generic | Project the flattened numeric feature space to a lower-dimensional latent space using fitted truncated singular vectors. |
 | [`FastICA`](#fastica) | dimensionality_reduction | generic | Project the flattened numeric feature space to independent components using a fitted ICA transform. |
 | [`FactorAnalysis`](#factoranalysis) | dimensionality_reduction | generic | Project the flattened numeric feature space to latent factors using a fitted factor analysis transform. |
 | [`KernelPCA`](#kernelpca) | dimensionality_reduction | generic | Project the flattened numeric feature space to a lower-dimensional latent space using a fitted kernel PCA transform. |
 | [`SparsePCA`](#sparsepca) | dimensionality_reduction | generic | Project the flattened numeric feature space to sparse latent components using a fitted sparse PCA transform. |
-| [`NMF`](#nmf) | dimensionality_reduction | generic | Project the flattened non-negative numeric feature space to a latent space using a fitted non-negative matrix factorization transform. |
+| [`NMF`](#nmf) | dimensionality_reduction | generic | Non-negative coding against fixed NMF components: each row's non-negative least-squares solution, with optional l1 and l2 penalties. |
 | [`LatentDirichletAllocation`](#latentdirichletallocation) | topic_modeling | generic | Project the flattened document-term feature space to document-topic features using a fitted latent Dirichlet allocation transform. |
 | [`Imputer`](#imputer) | missing | generic | Replace missing values in one or more inputs with configured fitted fill values. |
 | [`Binarizer`](#binarizer) | threshold | generic | Convert numeric inputs to binary indicator values using per-column thresholds. |
@@ -235,7 +236,7 @@ Scale numeric inputs by the fitted maximum absolute value per feature.
 
 **Category:** scaling  ·  **Since:** 0.1  ·  **Kind:** generic
 
-Normalize rows according to a selected norm over the combined logical feature space.
+Divide each row by its l1, l2, max or general p-norm over the combined logical feature space.
 
 ### Inputs
 
@@ -251,9 +252,11 @@ Normalize rows according to a selected norm over the combined logical feature sp
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `norm` | string | no | l2 | `l1`, `l2`, `max` |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `norm` | string | no | l2 | `l1`, `l2`, `max` | The norm, when p is absent: l1 = sum |x|, l2 = sqrt(sum x^2), max = max |x|. |
+| `p` | float | no |  |  | A general p-norm, (sum |x|^p)^(1/p), for p >= 1; +infinity is the max norm. Overrides norm when present. |
+| `zero_threshold` | float | no | 0.0 |  | A row whose norm is 0, or below this value, is left unchanged instead of divided. scikit-learn uses 10 * float64 epsilon (2.220446049250313e-15); Spark uses 0. |
 
 ### Validation Rules
 
@@ -263,10 +266,13 @@ Normalize rows according to a selected norm over the combined logical feature sp
 - Let F be the total number of logical input columns contributed by xs.
 - The operator first forms the flattened feature vector of width F for each row, then applies row normalization across that full vector.
 - The output matrix y has shape [N, F].
+- p, when present, must be >= 1 or +infinity.
+- Each row's norm: if p is present, (sum_f |x_f|^p)^(1/p), with p = 1 the sum of |x_f|, p = 2 the square root of the sum of x_f^2, and p = +infinity the largest |x_f|; otherwise as norm names.
+- If the norm is 0 or less than zero_threshold, the row is output unchanged; otherwise every value is divided by the norm.
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.preprocessing.Normalizer; pyspark.ml.feature.Normalizer.
+- Equivalent source operators: sklearn.preprocessing.Normalizer (norm; zero_threshold = 10 * float64 epsilon); pyspark.ml.feature.Normalizer (p, or norm for p = 1, 2, infinity; zero_threshold = 0).
 - Coverage notes: exact for row-wise normalization semantics.
 - Lowering notes: the operator flattens all logical input columns into one feature vector per row before applying the selected norm.
 
@@ -826,7 +832,7 @@ Map input values to output values by exact-match lookup.
 
 - Equivalent source operators: PMML MapValues.
 - Coverage notes: exact for single-key dictionary-style lookup semantics.
-- Lowering notes: This v0.1 form supports single-key lookup. Multi-key lookup may be added in a future version.
+- Lowering notes: This version supports single-key lookup. Multi-key lookup may be added in a future version.
 
 ---
 
@@ -965,6 +971,57 @@ Convert per-row label sets to a binary indicator matrix.
 - Equivalent source operators: sklearn.preprocessing.MultiLabelBinarizer.
 - Coverage notes: exact for per-row label-set to binary-indicator expansion.
 - Lowering notes: This operator requires a collection-valued input kind such as label_set_sequence.
+
+---
+
+## FeatureHasher
+
+**Category:** encoding  ·  **Since:** 0.2  ·  **Kind:** generic
+
+Hash numeric, boolean and string columns into a fixed-width feature vector.
+
+### Inputs
+
+| Name | Required | Variadic | Kind(s) | Shape Constraints |
+|------|----------|----------|---------|-------------------|
+| `xs` | yes | yes | column, numeric_tensor, boolean_tensor, string_tensor | rank = 1 |
+
+### Outputs
+
+| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|-----------|------------|--------------------|-----------|
+| `y` | float64 | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
+
+### Attributes
+
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `num_features` | int | yes |  |  | Output width K. |
+| `column_names` | strings | yes |  |  | The source column name of each input in xs, in order. The names are part of the hashed keys. |
+| `categorical` | ints | no |  |  | One 0/1 flag per input in xs: 1 hashes a numeric input's value as a category instead of adding it. Defaults to all 0. |
+
+### Validation Rules
+
+- K = num_features.
+- num_features must be >= 1.
+- At least one input must be present in xs.
+- All inputs in xs must have the same leading row dimension N.
+- column_names must have exactly one entry per input in xs.
+- categorical, when present, must have exactly one entry per input in xs, each 0 or 1.
+- The output starts as zeros. Each input contributes to each row independently, and contributions to the same index add.
+- bucket(key) = h mod K made non-negative, where h = murmurhash3_x86_32(UTF-8 bytes of key, seed=42) read as a signed 32-bit integer: ((h % K) + K) % K.
+- A numeric input with categorical = 0 adds its value v at bucket(name), where name is the input's entry in column_names.
+- A string input adds 1 at bucket(name + '=' + value).
+- A boolean input adds 1 at bucket(name + '=true') or bucket(name + '=false').
+- A numeric input with categorical = 1 adds 1 at bucket(name + '=' + text), where text is the value's decimal form: an integer dtype prints as an integer (3); a floating-point dtype prints as Java's Double.toString does (3.0, 0.001, 1.0E-4, 1.0E7).
+- A missing value (null, or NaN in a floating-point input) contributes nothing.
+
+### Converter Notes
+
+- Equivalent source operators: pyspark.ml.feature.FeatureHasher.
+- Coverage notes: exact. Spark's output is a sparse vector; this operator's output is the same values as a dense matrix.
+- Lowering notes: record the source column names, not graph tensor names; they are hashed. Spark treats string and boolean columns as categorical regardless of categoricalCols; the categorical flag only changes numeric columns.
+- Lowering notes: sklearn.feature_extraction.FeatureHasher hashes differently (seed 0, signed values, dict or string-pair input) and does not map to this operator.
 
 ---
 
@@ -1245,7 +1302,7 @@ Project the flattened numeric feature space to sparse latent components using a 
 
 **Category:** dimensionality_reduction  ·  **Since:** 0.1  ·  **Kind:** generic
 
-Project the flattened non-negative numeric feature space to a latent space using a fitted non-negative matrix factorization transform.
+Non-negative coding against fixed NMF components: each row's non-negative least-squares solution, with optional l1 and l2 penalties.
 
 ### Inputs
 
@@ -1261,25 +1318,28 @@ Project the flattened non-negative numeric feature space to a latent space using
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `components` | tensor_like | yes |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `components` | tensor_like | yes |  |  | H, shape [K, F]. |
+| `l1_reg` | float | no | 0.0 |  | l1 penalty on the row's code w. |
+| `l2_reg` | float | no | 0.0 |  | l2 penalty on the row's code w. |
 
 ### Validation Rules
 
 - Each input in xs must have leading row dimension N.
 - Each rank-1 input contributes one logical input column.
 - Each rank-2 input contributes its trailing column dimension logical input columns in order.
-- Let F be the total number of logical input columns contributed by xs.
-- The operator first forms the flattened feature space of width F, then applies the fitted NMF transform.
-- All input values must be non-negative.
-- components must provide a floating-point tensor compatible with F.
+- Let F be the total number of logical input columns contributed by xs, and K the number of rows of components H, shape [K, F]. The output y has shape [N, K].
+- All input values must be non-negative. l1_reg and l2_reg must be >= 0.
+- Each row's output is w = argmin over w >= 0 of 0.5 * ||x - w H||^2 + l1_reg * sum(w) + 0.5 * l2_reg * ||w||^2, where x is the row.
+- The minimizer is unique when H H^T + l2_reg I is positive definite; a consumer computes it to convergence (for example by coordinate descent from w = 0: w_t = max(0, w_t - (sum_s A[t,s] w_s - b_t) / A[t,t]) with A = H H^T + l2_reg I and b = H x - l1_reg, until no coordinate changes).
+- The result for a row depends on that row alone.
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.decomposition.NMF.
-- Coverage notes: exact for fitted NMF transform inference.
-- Lowering notes: Only fitted inference parameters are exported; training-time factorization details are not represented.
+- Equivalent source operators: sklearn.decomposition.NMF and MiniBatchNMF with the Frobenius loss (beta_loss = 2): l1_reg = n_features * alpha_W * l1_ratio, l2_reg = n_features * alpha_W * (1 - l1_ratio).
+- Coverage notes: scikit-learn's transform runs its solver from a fixed start until a tolerance (tol) measured over the whole batch, so its output lies within that tolerance of this solution and can depend on the other rows in the call. This operator gives the exact solution for each row on its own.
+- Lowering notes: other beta losses (Kullback-Leibler, Itakura-Saito) minimize a different objective and do not map to this operator.
 
 ---
 
@@ -1303,11 +1363,17 @@ Project the flattened document-term feature space to document-topic features usi
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `components` | tensor_like | yes |  |  |
-| `doc_topic_prior` | float | no |  |  |
-| `topic_word_prior` | float | no |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `components` | tensor_like | yes |  |  |  |
+| `doc_topic_prior` | tensor_like | no |  |  | Dirichlet prior alpha on each document's topic distribution: one value for every topic, or a vector of K values, one per topic. Defaults to 1/K. |
+| `topic_word_prior` | float | no |  |  | Recorded for reference; the transform does not use it. |
+| `initial_doc_topic` | tensor_like | no |  |  | Starting value of gamma, a vector of K positive values, the same for every row. Defaults to all ones. |
+| `max_doc_update_iter` | int | no | 100 |  | Most iterations per row. 0 means no limit: iterate until the mean change falls below mean_change_tol. |
+| `mean_change_tol` | float | no | 0.001 |  | Stop once the mean absolute change of gamma over one iteration is below this value. |
+| `phi_norm_epsilon` | float | no | 2.220446049250313e-16 |  | Added to every phi normaliser to keep it non-zero. The default is the float64 machine epsilon. |
+| `empty_document` | string | no | prior | `prior`, `zeros` | Result for a row whose features are all zero. 'prior': run the iteration as usual, which yields doc_topic_prior normalised to sum to 1. 'zeros': all zeros. |
+| `digamma` | string | no | exact | `exact`, `scikit-learn`, `commons-math` | The digamma function psi the iteration uses. Each framework uses its own approximation, and the results differ by about 3e-9: 'exact' is the true digamma; 'scikit-learn' and 'commons-math' are defined in the validation rules. |
 
 ### Validation Rules
 
@@ -1318,11 +1384,26 @@ Project the flattened document-term feature space to document-topic features usi
 - The operator first forms the flattened document-term feature space of width F, then applies the fitted LDA transform.
 - Input values must be non-negative document-term features.
 - components must provide a floating-point tensor compatible with F.
+- Let K be the number of rows of components, which has shape [K, F]. The output y has shape [N, K].
+- doc_topic_prior, when it is a vector, and initial_doc_topic must each have K values, all positive.
+- max_doc_update_iter must be >= 0. mean_change_tol and phi_norm_epsilon must be >= 0.
+- Notation: psi is the digamma function, and E(v)_t = exp(psi(v_t) - psi(sum_s v_s)) for a positive vector v.
+- Let B[t, w] = exp(psi(components[t, w]) - psi(sum_u components[t, u])).
+- For each row, let W be the features whose value c_w is non-zero.
+- Start with gamma = initial_doc_topic and theta = E(gamma).
+- Each iteration: for each w in W, phi_w = c_w / (sum_t theta_t * B[t, w] + phi_norm_epsilon). Then gamma_t = theta_t * sum_{w in W} phi_w * B[t, w] + alpha_t, where alpha is doc_topic_prior. Then theta = E(gamma).
+- The iteration stops when the mean over topics of |gamma_t - previous gamma_t| is below mean_change_tol, or after max_doc_update_iter iterations when that is non-zero.
+- The row's output is gamma / sum(gamma).
+- When W is empty and empty_document = 'zeros', the row's output is all zeros and no iteration runs.
+- digamma = 'scikit-learn' (scikit-learn's LDA, its Cython psi): psi(x) = -0.5772156649015328606 - 1/x for x <= 1e-6; otherwise r = 0; while x < 6: r -= 1/x, x += 1; then with q = 1/x, r += log(x) - q/2 and, with s = q^2, r -= s * (1/12 - s * (1/120 - s/252)).
+- digamma = 'commons-math' (Spark, through Breeze, uses Apache Commons Math 3's Gamma.digamma): psi(x) = -0.577215664901532860606512090082 - 1/x for 0 < x <= 1e-5; for x >= 49, with s = 1/x^2, psi(x) = log(x) - 0.5/x - s * (1/12 + s * (1/120 - s/252)); otherwise psi(x) = psi(x + 1) - 1/x. (Its series adds the 1/(120 x^4) term the true expansion subtracts; that is the function Spark computes.)
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.decomposition.LatentDirichletAllocation.
+- Equivalent source operators: sklearn.decomposition.LatentDirichletAllocation; pyspark.ml.clustering.LocalLDAModel and DistributedLDAModel.
 - Coverage notes: exact for fitted document-topic transform inference.
+- Lowering notes: sklearn: components = components_, doc_topic_prior = doc_topic_prior_, max_doc_update_iter and mean_change_tol from the estimator, digamma = 'scikit-learn'; the other new attributes keep their defaults.
+- Lowering notes: Spark: components = topicsMatrix transposed, doc_topic_prior = docConcentration (a vector), max_doc_update_iter = 0, phi_norm_epsilon = 1e-100, empty_document = 'zeros', digamma = 'commons-math', and initial_doc_topic = K draws from Gamma(gammaShape, 1/gammaShape). Spark draws them with Breeze from a Mersenne Twister seeded by the model's seed, so they are the same for every row and a converter can reproduce them.
 - Lowering notes: This operator is intended for fitted transform semantics only; training-time variational learning details are not represented.
 
 ---
@@ -1491,13 +1572,14 @@ Impute missing numeric values using nearest neighbors from the fitted training d
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `train_features` | tensor_like | yes |  |  |
-| `n_neighbors` | int | yes |  |  |
-| `weights` | string | no | uniform | `uniform`, `distance` |
-| `metric` | string | no | nan_euclidean | `nan_euclidean` |
-| `keep_empty_features` | bool | no | False |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `train_features` | tensor_like | yes |  |  |  |
+| `n_neighbors` | int | yes |  |  |  |
+| `weights` | string | no | uniform | `uniform`, `distance` |  |
+| `metric` | string | no | nan_euclidean | `nan_euclidean` |  |
+| `keep_empty_features` | bool | no | False |  | What a column with no observed value in train_features imputes: 0 when true, null when false. |
+| `distance_formula` | string | no | direct | `direct`, `expanded` | How nan_euclidean distances are computed. 'direct' sums squared differences over the coordinates both rows have (exact). 'expanded' is scikit-learn's formula, whose cancellation the neighbour weights inherit; see the validation rules. |
 
 ### Validation Rules
 
@@ -1514,11 +1596,14 @@ Impute missing numeric values using nearest neighbors from the fitted training d
 - For each missing logical feature value, neighbors are selected from training rows using the configured metric.
 - If weights = 'uniform', the imputed value is the arithmetic mean of the selected neighbor values that are observed for that logical feature column.
 - If weights = 'distance', the imputed value is the distance-weighted mean of the selected neighbor values that are observed for that logical feature column.
-- If no selected neighbor has an observed value for a missing logical feature column, the runtime behavior must follow the fitted sklearn-compatible policy represented by keep_empty_features.
-- If keep_empty_features = true, logical feature columns that are entirely missing in the fitted training data are retained in the output.
 - The number of outputs in ys must equal the number of inputs in xs.
 - Output ys[i] corresponds to input xs[i].
 - Each output ys[i] must preserve the shape of xs[i].
+- nan_euclidean distance between a row x and a training row y: with P the coordinates present in both, d = sqrt(F / |P| * s), where s depends on distance_formula; d is NaN when P is empty.
+- distance_formula = 'direct': s = sum over j in P of (x_j - y_j)^2.
+- distance_formula = 'expanded' (scikit-learn's nan_euclidean_distances): set missing coordinates of x and y to 0; s = max(0, max(0, (-2 * sum_j x_j y_j + sum_j x_j^2) + sum_j y_j^2) - sum over j missing in y of x_j^2 - sum over j missing in x of y_j^2), evaluated in that order.
+- For each missing column f of a row, the donors are the training rows where f is present; the n = min(n_neighbors, number of donors) nearest are averaged, a donor at NaN distance weighing 0. weights = 'distance' weighs by 1/d, except that when any of the n is at distance 0 only those count. With no donor at a finite distance the column's training mean is used.
+- A logical column with no observed value in train_features has no donor: each of its missing values is 0 when keep_empty_features = true, and null otherwise. (scikit-learn drops such a column from its output unless keep_empty_features; a converter selects the remaining columns after this operator.)
 
 ### Converter Notes
 

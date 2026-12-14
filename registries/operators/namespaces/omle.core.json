@@ -1,7 +1,7 @@
 {
   "name": "omle.core",
-  "version": "0.1",
-  "description": "Core graph operators for OMLE v0.1.",
+  "version": "0.2",
+  "description": "Core graph operators for OMLE.",
   "operators": [
     {
       "name": "Identity",
@@ -849,7 +849,10 @@
         }
       ],
       "attributes": [],
-      "validation_rules": [],
+      "validation_rules": [
+        "All inputs must have the same shape.",
+        "Each element of the output is the median of the inputs' elements at that position: the middle value for an odd number of inputs, the mean of the two middle values for an even number."
+      ],
       "converter_notes": [
         "Equivalent source operators: element-wise median aggregation across model outputs or numeric tensors.",
         "Coverage notes: Median computes the unweighted element-wise median across aligned numeric inputs and promotes output to a floating dtype.",

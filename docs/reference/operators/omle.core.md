@@ -1,8 +1,8 @@
 # omle.core — Operators
 
-_Core graph operators for OMLE v0.1._
+_Core graph operators for OMLE._
 
-**Registry version:** 0.1
+**Registry version:** 0.2
 
 ## Operators
 
@@ -796,6 +796,11 @@ Elementwise median across aligned tensors.
 ### Attributes
 
 _(none)_
+
+### Validation Rules
+
+- All inputs must have the same shape.
+- Each element of the output is the median of the inputs' elements at that position: the middle value for an odd number of inputs, the mean of the two middle values for an even number.
 
 ### Converter Notes
 

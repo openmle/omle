@@ -1,7 +1,7 @@
 {
   "registry_type": "operators",
   "registry_version": "0.1",
-  "description": "Standard graph and model operators for OMLE v0.1.",
+  "description": "Standard graph and model operators for OMLE.",
   "rule_language_version": "0.1",
   "input_kinds": {
     "tensor": "Any named graph value with tensor shape [N, ...].",
@@ -21,8 +21,8 @@
     "same_type(xs)": "All tensors in xs must have the same dtype; output uses that dtype.",
     "same_type(candidates)": "All candidate tensors must have the same dtype; output uses that dtype.",
     "same_type_as_all_inputs": "All inputs must have the same dtype; output uses that dtype.",
-    "promote_to_float(x)": "Return FLOAT32 or FLOAT64 depending on x and operator policy.",
-    "promote_to_float(inputs)": "Return a float dtype appropriate for the numeric inputs.",
+    "promote_to_float(x)": "Return FLOAT32 when x is FLOAT32, otherwise FLOAT64 (FLOAT64, integer and boolean x). A consumer must compute at this precision, using FLOAT64 constants at full width.",
+    "promote_to_float(inputs)": "Return FLOAT32 when every numeric input is FLOAT32, otherwise FLOAT64. A consumer must compute at this precision, using FLOAT64 constants at full width.",
     "same_type(attr:output_dtype)": "Return the dtype named by the output_dtype attribute.",
     "floating_type(attr:output_dtype)": "Return the floating-point dtype named by the output_dtype attribute.",
     "derived_from_expression(expr)": "Infer dtype from the embedded Expression and function registry.",
@@ -31,6 +31,7 @@
     "dense_to_sparse_value_type(x)": "Return the dtype of dense input x as the value dtype of the sparse output.",
     "derived_from_knn_targets": "Infer dtype from the stored KNN target tensor and task.",
     "int64": "Return INT64.",
+    "float64": "Return FLOAT64.",
     "string": "Return STRING."
   },
   "shape_rules": {

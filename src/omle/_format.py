@@ -26,7 +26,9 @@ from typing import Optional, Tuple
 # only: MAJOR for wire-incompatible ones, MINOR for additive fields, PATCH for
 # clarifications. Adding an operator bumps its namespace in the registry
 # instead, leaving this alone.
-FORMAT_VERSION = "0.1.0"
+# The header of omle.proto ("// Format version: X") states the same value;
+# tests/test_version_policy.py keeps the two equal.
+FORMAT_VERSION = "0.2.0"
 
 
 def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
@@ -55,14 +57,11 @@ def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
 def is_supported_format(value: str) -> bool:
     """Whether a model declaring *value* is safe for this library to read.
 
-    The rule the proto documents: a consumer must reject a MAJOR it does not
-    support, and within a supported MAJOR may accept newer MINOR/PATCH when it
-    can ignore unknown fields.
-
-    Before 1.0 that is tightened to require an exact MINOR match, because the
-    schema says outright that MINOR bumps may still break compatibility while
-    the format is pre-1.0. Being lenient there would mean accepting a 0.2 model
-    on the strength of a promise 0.x does not make.
+    The rule omle.proto states: the same MAJOR, and a MINOR no newer than this
+    library's. An older MINOR is read with its original meaning: where a later
+    MINOR changed what a field means, the document is upgraded on reading
+    (``omle._upgrade``), so it needs no warning. A newer MINOR may use fields
+    this library cannot see, and another MAJOR is not compatible.
 
     An empty version is accepted. Models built by hand and by the runtime's own
     tests carry no metadata at all, and refusing those would turn a missing
@@ -75,8 +74,4 @@ def is_supported_format(value: str) -> bool:
         return False
     cur = parse_format_version(FORMAT_VERSION)
     assert cur is not None, "FORMAT_VERSION must be parseable"
-    if v[0] != cur[0]:
-        return False
-    if cur[0] == 0:
-        return v[1] == cur[1]
-    return True
+    return v[0] == cur[0] and v[1] <= cur[1]

@@ -271,6 +271,13 @@ class GaussianMixtureClustering:
     covariances: TensorValue = field(default_factory=TensorValue)
     covariance_type: CovarianceType = CovarianceType.COVARIANCE_TYPE_UNSPECIFIED
     component_labels: list[Scalar] = field(default_factory=list)
+    # FULL only: scikit-learn's precisions_cholesky_, used instead of
+    # factoring the covariances when present.
+    precisions_cholesky: Optional[TensorValue] = None
+    # Spark's posterior: (e + weight * density) / sum, in density space.
+    probability_epsilon: Optional[float] = None
+    # FULL covariances: "CHOLESKY" (default) or "EIGEN_PSEUDO_INVERSE" (Spark).
+    factorization: Optional[str] = None
 
     def to_dict(self) -> dict:
         return obj_to_dict(self)
@@ -283,6 +290,12 @@ class GaussianMixtureClustering:
             covariances=TensorValue.from_dict(d.get("covariances", {})),
             covariance_type=enum_from_dict(CovarianceType, d.get("covariance_type")),
             component_labels=[Scalar.from_dict(s) for s in d.get("component_labels", [])],
+            precisions_cholesky=TensorValue.from_dict(d["precisions_cholesky"])
+                if "precisions_cholesky" in d else None,
+            probability_epsilon=float(d["probability_epsilon"])
+                if "probability_epsilon" in d else None,
+            factorization=(None if d.get("factorization") in (None, "FACTORIZATION_UNSPECIFIED", 0)
+                           else str(d["factorization"])),
         )
 
 

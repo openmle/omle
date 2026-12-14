@@ -1,8 +1,8 @@
 # omle.text — Operators
 
-_Text preprocessing, tokenization, vectorization, and embedding operators for OMLE v0.1._
+_Text preprocessing, tokenization, vectorization, and embedding operators for OMLE._
 
-**Registry version:** 0.1
+**Registry version:** 0.2
 
 ## Operators
 
@@ -46,10 +46,16 @@ Convert text to lowercase.
 
 _(none)_
 
+### Validation Rules
+
+- Each code point is replaced by its full Unicode lowercase mapping, as Python's str.lower() and Java's toLowerCase() give it: a code point can map to several (U+0130 to U+0069 U+0307), and a code point with no mapping is unchanged.
+- Capital sigma (U+03A3) maps to final sigma (U+03C2) when it ends a word -- preceded by a cased letter and not followed by one, case-ignorable characters skipped on both sides (Unicode's Final_Sigma condition) -- and to small sigma (U+03C3) otherwise.
+- The output preserves the input's shape.
+
 ### Converter Notes
 
-- Equivalent source operators: the lowercase=True preprocessing step inside sklearn.feature_extraction.text.CountVectorizer/TfidfVectorizer/HashingVectorizer.
-- Coverage notes: exact. No converter emits this operator standalone today — sklearn folds case-folding into its vectorizers, so it is currently produced only as part of lowering a vectorizer's preprocessing chain.
+- Equivalent source operators: the lowercasing step of a text pipeline. Tokenizer and RegexTokenizer carry their own lowercase attribute, so converters need this operator only for lowercasing not followed by tokenization.
+- Coverage notes: exact.
 - Lowering notes: emit this before Tokenizer when the source vectorizer had lowercase enabled, rather than baking case-folding into the vocabulary.
 
 ---
@@ -75,6 +81,11 @@ Remove leading and trailing whitespace.
 ### Attributes
 
 _(none)_
+
+### Validation Rules
+
+- Removes the leading and trailing ASCII whitespace characters U+0020, U+0009, U+000A, U+000B, U+000C and U+000D.
+- The output preserves the input's shape.
 
 ### Converter Notes
 
@@ -105,6 +116,11 @@ Collapse repeated whitespace to single spaces.
 ### Attributes
 
 _(none)_
+
+### Validation Rules
+
+- Replaces each run of the ASCII whitespace characters U+0020, U+0009, U+000A, U+000B, U+000C and U+000D with one space. Leading and trailing runs become one space each and are not removed; Trim removes them.
+- The output preserves the input's shape.
 
 ### Converter Notes
 
@@ -211,17 +227,20 @@ Split each input string into a token sequence using whitespace tokenization.
 
 ### Attributes
 
-_(none)_
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `lowercase` | bool | no | True |  | If true, the text is lowercased as the Lowercase operator does (full Unicode, Python's str.lower()) before it is tokenized. |
 
 ### Validation Rules
 
-- Splits on any Unicode whitespace character as defined by Unicode property White_Space = yes.
+- If lowercase = true, the text is first lowercased as Lowercase does.
+- Splits on the ASCII whitespace characters U+0020, U+0009, U+000A, U+000B, U+000C and U+000D (Java's \s, which Spark uses).
 - Consecutive whitespace characters are treated as a single separator.
 - Leading and trailing whitespace produce no empty tokens.
 
 ### Converter Notes
 
-- Equivalent source operators: pyspark.ml.feature.Tokenizer.
+- Equivalent source operators: pyspark.ml.feature.Tokenizer (lowercase = true). Spark keeps an empty token between two consecutive whitespace characters; this operator does not, so such a row can differ.
 - Coverage notes: exact for simple whitespace tokenization. sklearn vectorizers tokenize with a regular expression rather than plain whitespace and therefore lower to RegexTokenizer.
 - Lowering notes: produces a per-row token sequence rather than a fixed-width tensor; downstream operators must accept token_sequence.
 
@@ -252,19 +271,25 @@ Split each input string into a token sequence using a regular expression.
 | `pattern` | string | yes |  |  |  |
 | `gaps` | bool | no | True |  | If true, pattern matches separators between tokens (split on match). If false, pattern matches tokens themselves (keep matches). Mirrors Spark RegexTokenizer.gaps semantics. |
 | `min_token_length` | int | no | 1 |  |  |
+| `lowercase` | bool | no | True |  | If true, the text is lowercased as the Lowercase operator does (full Unicode, Python's str.lower()) before it is tokenized. |
 
 ### Validation Rules
 
-- pattern must be a valid RE2 syntax regular expression.
-- If gaps = false, tokens are the non-overlapping regex matches of pattern.
+- If lowercase = true, the text is first lowercased as Lowercase does; the pattern is then applied to the lowercased text.
+- pattern must be a valid RE2 syntax regular expression, optionally preceded by the inline flag (?u).
+- Without (?u), character classes are ASCII as in RE2: \w is [0-9A-Za-z_], \b an ASCII word boundary. Java regular expressions (Spark) agree.
+- With (?u), \w, \W, \b and \B use Unicode word characters as Python's re module defines them for str patterns: the code points c with c.isalnum() true, and '_'. scikit-learn's token_pattern is such a pattern.
+- Consumers must support at least the (?u) word-run patterns: (?u), an optional \b, k >= 1 copies of \w the last followed by +, and an optional \b. Their tokens are the maximal runs of word characters of at least k code points.
+- If gaps = false, tokens are the non-overlapping regex matches of pattern, scanned left to right.
 - If gaps = true, tokens are the non-empty spans between regex matches of pattern.
+- Tokens shorter than min_token_length code points are dropped.
 - min_token_length must be >= 1.
 - Converters from scikit-learn or Spark must verify that source patterns are RE2-compatible and must reject or flag patterns that rely on unsupported constructs such as backreferences or lookarounds.
 
 ### Converter Notes
 
-- Equivalent source operators: pyspark.ml.feature.RegexTokenizer; the token_pattern tokenization step inside sklearn.feature_extraction.text.CountVectorizer/TfidfVectorizer/HashingVectorizer.
-- Coverage notes: exact for the stored pattern. sklearn's default token_pattern of (?u)\b\w\w+\b is carried across verbatim rather than approximated by whitespace splitting.
+- Equivalent source operators: pyspark.ml.feature.RegexTokenizer (lowercase = toLowercase); the preprocessing and token_pattern steps inside sklearn.feature_extraction.text.CountVectorizer/TfidfVectorizer/HashingVectorizer (lowercase = the vectorizer's lowercase, gaps = false).
+- Coverage notes: exact for word-run patterns, scikit-learn's default (?u)\b\w\w+\b among them. A Python pattern is Unicode by default, so a scikit-learn converter adds (?u) when the source pattern lacks it.
 - Lowering notes: produces a per-row token sequence rather than a fixed-width tensor; downstream operators must accept token_sequence.
 
 ---
@@ -409,13 +434,15 @@ Convert token sequences to sparse hashed feature vectors.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `num_features` | int | yes |  |  |
-| `binary` | bool | no | False |  |
-| `alternate_sign` | bool | no | False |  |
-| `hash_function` | string | no | murmurhash2 | `murmurhash2`, `murmurhash3` |
-| `output_dtype` | string | no | FLOAT32 | `FLOAT32`, `FLOAT64`, `INT32`, `INT64` |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `num_features` | int | yes |  |  |  |
+| `binary` | bool | no | False |  |  |
+| `alternate_sign` | bool | no | False |  |  |
+| `hash_function` | string | yes |  | `murmurhash2`, `murmurhash3` | The hash. Required: the frameworks differ, and a consumer using another hash produces silently wrong columns. |
+| `seed` | int | no |  |  | Seed of murmurhash3_x86_32, read as an unsigned 32-bit value. Required when hash_function = 'murmurhash3': Spark's HashingTF uses 42, scikit-learn uses 0. |
+| `index_rule` | string | no |  | `non_negative_mod`, `abs_mod` | How a signed murmurhash3 value h picks a column. 'non_negative_mod': ((h % K) + K) % K (Spark's HashingTF). 'abs_mod': |h| % K, and (2147483647 - (K - 1)) % K when h = -2147483648 (scikit-learn). Required when hash_function = 'murmurhash3'. |
+| `output_dtype` | string | no | FLOAT32 | `FLOAT32`, `FLOAT64`, `INT32`, `INT64` |  |
 
 ### Validation Rules
 
@@ -423,15 +450,17 @@ Convert token sequences to sparse hashed feature vectors.
 - num_features must be >= 1.
 - Tokens are encoded as UTF-8 bytes before hashing.
 - If hash_function = 'murmurhash2', index = murmurhash2_unsigned(token_bytes) % num_features.
-- If hash_function = 'murmurhash3', index = murmurhash3_x86_32(token_bytes, seed=0) % num_features.
+- If hash_function = 'murmurhash3', let h = murmurhash3_x86_32(token_bytes, seed), read as a signed 32-bit integer. If index_rule = 'non_negative_mod', index = ((h % K) + K) % K. If index_rule = 'abs_mod', index = |h| % K, except that h = -2147483648 gives index = (2147483647 - (K - 1)) % K.
 - If alternate_sign = false, each token contributes a positive unit or count to its hashed index.
 - If alternate_sign = true and hash_function = 'murmurhash2', let h = murmurhash2_unsigned(token_bytes). The feature sign is +1 if ((h >> 31) & 1) = 0, else -1.
-- If alternate_sign = true and hash_function = 'murmurhash3', let h = murmurhash3_x86_32(token_bytes, seed=0). The feature sign is +1 if ((h >> 31) & 1) = 0, else -1.
-- Converters must record which hash_function the source framework used.
+- If alternate_sign = true and hash_function = 'murmurhash3', let h = murmurhash3_x86_32(token_bytes, seed). The feature sign is +1 if ((h >> 31) & 1) = 0, else -1.
+- If hash_function = 'murmurhash3', seed and index_rule must be present.
+- Converters must record the source framework's hash_function, and for murmurhash3 its seed and index_rule.
+- If binary = true, every column a token of the row hashes to is 1, even where alternate signs cancel; otherwise the column's signed or unsigned count.
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.feature_extraction.text.HashingVectorizer; pyspark.ml.feature.HashingTF.
+- Equivalent source operators: sklearn.feature_extraction.text.HashingVectorizer (murmurhash3, seed 0, abs_mod; its norm is a following omle.feature/Normalizer); pyspark.ml.feature.HashingTF (murmurhash3, seed 42, non_negative_mod).
 - Coverage notes: exact given a matching hash function. It is stateless — there is no fitted vocabulary — so the hash function and feature count fully determine the output.
 - Lowering notes: record the hash function and n_features exactly; a consumer using a different hash produces silently wrong columns rather than an error.
 

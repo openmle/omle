@@ -1,4 +1,6 @@
-# OMLE v0.1 Validation Rules
+# OMLE Validation Rules
+
+These rules apply to the format version stated in the header of [`omle.proto`](../protobuf/omle.proto).
 
 A consolidated list of rules a conforming OMLE validator must enforce. Rules are grouped by area. Severity is either **error** (validator must reject the model) or **warning** (validator must report but may accept).
 
@@ -8,9 +10,9 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **1.1** `ModelMetadata.format_version` must be a valid semver string in `MAJOR.MINOR.PATCH` form. *Error.*
 
-**1.2** Validators must reject models whose MAJOR version exceeds the version they support. *Error.*
+**1.2** A model declaring the validator's MAJOR at the same or an older MINOR is read. An older MINOR keeps the meaning it had: it is validated as its equivalent in the current MINOR, after the steps the newer MINORs define for reading older documents. *No diagnostic.*
 
-**1.3** Within a supported MAJOR version, validators may accept newer MINOR or PATCH versions only if all unknown fields can be safely ignored. *Error if not.*
+**1.3** A model declaring a newer MINOR, or another MAJOR, is not implemented by the validator: it may use fields the validator cannot see. When the model carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
 
 ---
 
@@ -221,7 +223,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **12.5** Variadic argument counts must satisfy the function's variadic specification (e.g., `coalesce` requires at least 2 arguments). *Error.*
 
-**12.6** `map_values` must have an even number of pair elements; optional parameters (`default_value`, `map_missing_to`) follow the pair list. *Error if odd pair count.*
+**12.6** `map_values` takes x, then from/to pairs, then optionally one default value: an odd number of arguments after x leaves the default last. At least one pair is required. *Error with fewer than three arguments.*
 
 **12.7** An expression result must preserve the leading batch dimension: it must be a column `[N]` or a tensor whose first dimension is `N`. Expressions must not perform reductions across rows, row filtering, joins, aggregation, or dynamic shape changes. *Error.*
 
@@ -295,7 +297,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **16.1.4** Every `children_index` value must be within `[0, num_nodes)`. *Error.*
 
-**16.1.5** The tree structure must be acyclic when followed via `children_index`. *Error.*
+**16.1.5** Every walk from the root (node 0) must end at a leaf. A walk follows a branch node's children (`children_index`) and its `default_child`, the edge a missing value takes; no edge may lead back to a node on the path from the root, and every branch node must have at least one child or a `default_child`. A `default_child` pointing at the node itself or an ancestor sends a row with a missing value round the same tests forever. *Error.*
 
 **16.1.6** `default_child[i]`, when populated for branch nodes, must be within `[0, num_nodes)`. *Error.*
 
@@ -366,6 +368,12 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 *Error.*
 
 **16.5.9** For `GaussianMixtureClustering`: when `component_labels` is populated, its length must equal `num_clusters`. *Error.*
+
+**16.5.10** For `GaussianMixtureClustering`: `covariances` holds the covariances themselves (a tied covariance repeated per component), not a factor of their inverse. `precisions_cholesky`, when present, requires `covariance_type = FULL` and shape `[num_clusters, total_slots, total_slots]`. *Error.*
+
+**16.5.11** For `GaussianMixtureClustering`: a `factorization` other than unspecified requires `covariance_type = FULL`. With `CHOLESKY` (or unspecified) every covariance must be positive definite; `EIGEN_PSEUDO_INVERSE` allows a singular one. `probability_epsilon`, when present, must be `>= 0`. *Error.*
+
+**16.5.12** A Clustering node may declare a second output, the per-cluster scores, shaped `[N, num_clusters]`: posterior probabilities for a Gaussian mixture (role `PROBABILITY`), distances to each center for prototype clustering (role `SCORE`). *Error if the shape or role does not match.*
 
 ---
 

@@ -203,10 +203,11 @@ except ImportError:  # pragma: no cover - source checkout without a build
 # version is one this library can read. Separate from __version__, which is
 # this package's release and belongs in ModelMetadata.producer_version.
 from ._format import FORMAT_VERSION, is_supported_format  # noqa: E402
+from ._upgrade import upgrade_model  # noqa: E402
 
 __all__ = [
     # versioning
-    "FORMAT_VERSION", "is_supported_format",
+    "FORMAT_VERSION", "is_supported_format", "upgrade_model",
     # enums
     "DataType", "MeasureLevel", "OutputRole", "PostTransform",
     "MissingValuePolicy", "InvalidValuePolicy", "OutlierValuePolicy",

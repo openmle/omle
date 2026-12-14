@@ -6,6 +6,13 @@ package omle;
 // OMLE: Open Machine Learning Exchange
 // ============================================================
 //
+// Format version: 0.2.0
+//
+// This is the one place the format version is written in this file; every
+// "this version" below means it. Producers record it in
+// ModelMetadata.format_version. Operator and function namespaces carry
+// their own versions, in the registries.
+//
 // OMLE is an open exchange format for inference with classical machine
 // learning models and related preprocessing and postprocessing pipelines.
 //
@@ -15,7 +22,7 @@ package omle;
 // ecosystem, and a consumer may interpret, optimize, compile, or execute
 // the model in its own environment.
 //
-// OMLE v0.1 focuses on models and pipelines from the following open-source
+// This version focuses on models and pipelines from the following open-source
 // machine learning ecosystems:
 //
 // - Ensemble trees: XGBoost, LightGBM, and CatBoost
@@ -67,15 +74,15 @@ package omle;
 // - Removing or reusing field numbers should be avoided once published
 
 // ============================================================
-// OMLE v0.1 restrictions
+// Restrictions in this version
 // ============================================================
 //
-// OMLE v0.1 graphs are static DAGs. Every declared node produces all of
+// Graphs are static DAGs. Every declared node produces all of
 // its declared outputs on every inference call. Dynamic graph structure,
 // data-dependent control flow, and conditional mid-graph execution are
 // reserved for a future version.
 //
-// The following features are deferred beyond v0.1:
+// The following features are deferred to a future version:
 // - Ragged or dynamically sized tensors
 // - Data-dependent control flow and conditional graph execution
 // - Scoped reuse of composites by reference
@@ -111,8 +118,8 @@ message OMLEModel {
   // Example imports for a typical converted pipeline:
   //
   //   operator_imports: [
-  //     { namespace: "omle.core",    version: "0.1" }
-  //     { namespace: "omle.feature", version: "0.1" }
+  //     { namespace: "omle.core",    version: "<registry version>" }
+  //     { namespace: "omle.feature", version: "<registry version>" }
   //   ]
   repeated NamespaceImport operator_imports = 2;
 
@@ -127,7 +134,7 @@ message OMLEModel {
   // Example:
   //
   //   function_imports: [
-  //     { namespace: "omle.functions", version: "0.1" }
+  //     { namespace: "omle.functions", version: "<registry version>" }
   //   ]
   repeated NamespaceImport function_imports = 3;
 
@@ -250,12 +257,14 @@ message ModelMetadata {
   // schema version targeted by the model document, in MAJOR.MINOR.PATCH
   // form.
   //
-  // A consumer "implements" a version when it implements that MAJOR, and —
-  // while the format is pre-1.0 — that MINOR as well, because 0.x MINOR
-  // bumps may still change existing semantics. From 1.0 onward a consumer
-  // implementing a MAJOR may read newer MINOR and PATCH documents of that
-  // MAJOR, provided it can ignore unknown fields and still preserve the
-  // semantics it does understand.
+  // A consumer "implements" a version when it implements that MAJOR at that
+  // MINOR or a newer one. It reads a document of an older MINOR with the
+  // meaning that MINOR gave it: a MINOR that changes what something an older
+  // document can contain means must say how a consumer reads the older
+  // document, keyed on the version it declares, and consumers must do so. An
+  // older document therefore loads without any warning. A newer MINOR may use
+  // fields a consumer cannot see, and another MAJOR is not compatible: neither
+  // is implemented.
   //
   // Compatibility is decided by evidence first, and by this field only when
   // no evidence is available:
@@ -290,10 +299,10 @@ message ModelMetadata {
   // independently, per namespace, and a model records the versions it needs
   // in operator_imports and function_imports (see NamespaceImport).
   //
-  // The format is currently pre-1.0; MINOR bumps may still include breaking
-  // changes until v1 is released.
+  // Before 1.0 a MINOR may change existing meanings, but only together with
+  // the rule for reading documents of the MINOR before it.
   //
-  // Example: "0.1.0"
+  // Example: "1.4.2". The version this file defines is at the top.
   string format_version = 1;
 
   // Human-readable model name.
@@ -597,6 +606,10 @@ message InputSpec {
   string name = 1;
 
   // Input tensor type and shape contract.
+  //
+  // The dtype is also the precision the model computes in: a consumer converts
+  // supplied data to this dtype before evaluation, widening or narrowing it,
+  // so the caller's array dtype never changes the result.
   TensorType type = 2;
 
   // Human-readable description of the input.
@@ -1096,7 +1109,7 @@ message DomainValue {
 // boundary, in logical schema declarations, and in intermediate graph
 // values. It does not itself carry concrete tensor payload data.
 //
-// In OMLE v0.1, every named value in the graph namespace has shape
+// Every named value in the graph namespace has shape
 // [N, ...], where N is the leading row dimension and is always present.
 // The trailing dimensions, if any, describe the per-row structure of
 // the value.
@@ -1106,7 +1119,7 @@ message DomainValue {
 // - [N, D] represents a length-D vector per row
 // - [N, D1, D2] represents a rank-2 structure per row
 //
-// All dimensions must be statically known at model-build time in v0.1.
+// All dimensions must be statically known at model-build time.
 // Dynamic trailing dimensions and ragged tensors are reserved for a
 // future version.
 message TensorType {
@@ -1222,11 +1235,11 @@ message Tensor {
 
 // Sparse tensor value.
 //
-// OMLE v0.1 sparse tensors are intended primarily for storage and
+// Sparse tensors are intended primarily for storage and
 // exchange of sparse feature matrices, especially for text and
 // high-dimensional encoded features.
 //
-// In v0.1, SparseTensor is restricted to rank-2 tensors with shape [N, D],
+// SparseTensor is restricted to rank-2 tensors with shape [N, D],
 // where N is the row dimension and D is the feature dimension.
 //
 // SparseTensor is storage-oriented. Only operators that explicitly declare
@@ -1252,7 +1265,7 @@ message SparseTensor {
 
   // Canonical sparse storage format.
   //
-  // OMLE v0.1 uses CSR as the canonical sparse storage format.
+  // CSR is the canonical sparse storage format.
   CSRMatrix csr = 10;
 }
 
@@ -1432,7 +1445,7 @@ message NameRef {
 // - or a tensor whose first dimension is N
 //
 // Expressions are restricted to a closed set of deterministic primitives
-// defined in imported function namespaces. In standard OMLE v0.1, these
+// defined in imported function namespaces. In standard OMLE, these
 // primitives are provided by the omle.functions namespace.
 //
 // Expressions may perform element-wise operations, fixed-column selection
@@ -1440,7 +1453,7 @@ message NameRef {
 // They must not perform reductions across rows, row filtering, joins,
 // aggregation, dynamic shape changes, or arbitrary user-defined execution.
 //
-// In v0.1, expression outputs must have statically inferable shape.
+// Expression outputs must have statically inferable shape.
 message Expression {
   oneof kind {
     // Literal value.
@@ -1877,7 +1890,7 @@ message CompositeNode {
 
 // Graph node representing a computation stage.
 //
-// OMLE v0.1 graphs are static DAGs. Every declared node produces all of
+// Graphs are static DAGs. Every declared node produces all of
 // its declared outputs on every inference call.
 //
 // Nodes are the graph-level execution abstraction in OMLE.
@@ -1899,8 +1912,7 @@ message CompositeNode {
 //
 // Every named value visible to a node has shape [N, ...], where N is the
 // leading row dimension and is always present. Trailing dimensions, if any,
-// describe the per-row structure of the value and must be statically known
-// in v0.1.
+// describe the per-row structure of the value and must be statically known.
 //
 // Structured input slot expansion:
 //
@@ -2520,8 +2532,11 @@ message GaussianNaiveBayes {
 
   // Optional variance smoothing epsilon.
   //
-  // If present, this value is added or otherwise incorporated according
-  // to the converted model semantics to avoid zero-variance instability.
+  // If present, this value is added to every variance before use. If absent,
+  // the variances are used as stored. Frameworks that smooth at fit time
+  // (scikit-learn's var_ and Spark's sigma already include it) store the
+  // smoothed variances and leave this unset; setting it as well would
+  // smooth twice.
   optional Scalar variance_epsilon = 3;
 }
 
@@ -2647,9 +2662,12 @@ message GaussianMixtureClustering {
   // Component mean tensor value, shape [num_clusters, num_features].
   TensorValue means = 2;
 
-  // Component covariance tensor value.
+  // Component covariance tensor value: the covariances themselves.
   //
-  // Shape depends on covariance_type.
+  // FULL: shape [num_clusters, num_features, num_features], one covariance
+  // matrix per component (a tied covariance is repeated per component).
+  // DIAGONAL: shape [num_clusters, num_features], the variances.
+  // SPHERICAL: shape [num_clusters], one variance per component.
   TensorValue covariances = 3;
 
   // Covariance layout used by covariances.
@@ -2659,6 +2677,46 @@ message GaussianMixtureClustering {
   //
   // When present, component_labels[i] corresponds to component i.
   repeated Scalar component_labels = 5;
+
+  // Optional, FULL only: the upper-triangular Cholesky factor U of each
+  // component's precision matrix (U U^T = covariance^-1), shape
+  // [num_clusters, num_features, num_features], as scikit-learn stores it
+  // (precisions_cholesky_). When present it is used instead of factoring the
+  // covariances: the Mahalanobis term is ||x U - mean U||^2 and the log
+  // determinant of the covariance is -2 * sum(log(diag(U))). Producers that
+  // keep the factor store it so consumers reproduce the framework's numbers.
+  TensorValue precisions_cholesky = 6;
+
+  // Optional: how the component posteriors (the Clustering scores output) are
+  // formed. Absent: the softmax over components of log(weight) + log density.
+  // Present, with value e: (e + weight * density) / sum over components of
+  // the same, in density space, as Spark's GaussianMixtureModel computes its
+  // probability column with e = 2.220446049250313e-16. The predicted
+  // component is the one with the largest posterior either way.
+  optional double probability_epsilon = 7;
+
+  // How a FULL covariance is inverted to evaluate the density.
+  enum Factorization {
+    // Cholesky (the default).
+    FACTORIZATION_UNSPECIFIED = 0;
+
+    // Cholesky: covariance = L L^T, log density =
+    // -0.5 * (F log(2 pi) + ||L^-1 (x - mean)||^2) - sum(log(diag(L))), or
+    // from precisions_cholesky when present. The covariance must be positive
+    // definite.
+    CHOLESKY = 1;
+
+    // Eigendecomposition with a pseudo-inverse, as Spark's
+    // MultivariateGaussian computes it: covariance = U diag(d) U^T,
+    // tol = 2.220446049250313e-16 * max(d) * F, R = diag(r) U^T with
+    // r_i = 1/sqrt(d_i) for d_i > tol and 0 otherwise, log density =
+    // -0.5 * (F log(2 pi) + sum over d_i > tol of log(d_i)) - 0.5 * ||R (x -
+    // mean)||^2. A singular covariance is allowed.
+    EIGEN_PSEUDO_INVERSE = 2;
+  }
+
+  // Factorization of FULL covariances. Unset means CHOLESKY.
+  Factorization factorization = 8;
 }
 
 // Structured support vector machine body.

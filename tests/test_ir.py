@@ -254,12 +254,12 @@ def test_node_with_linear():
 def _build_sample_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.1.0",
+            format_version="0.2.0",
             name="sample",
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],
         ),
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
         inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
         outputs=[OutputSpec(
             name="y_pred",

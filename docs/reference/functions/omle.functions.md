@@ -1,8 +1,8 @@
 # omle.functions — Functions
 
-_Standard elementwise expression functions for OMLE v0.1._
+_Standard elementwise expression functions for OMLE. Null is NaN in a numeric result. A string result has no null: where a function's result would be null, a string-valued one yields the empty string._
 
-**Registry version:** 0.1
+**Registry version:** 0.2
 
 ## Functions
 
@@ -14,7 +14,7 @@ _Standard elementwise expression functions for OMLE v0.1._
 | [`mul`](#mul) | arithmetic | Elementwise numeric multiplication. |
 | [`div`](#div) | arithmetic | Elementwise numeric division. |
 | [`floordiv`](#floordiv) | arithmetic | Elementwise floor-style integer division. |
-| [`mod`](#mod) | arithmetic | Elementwise remainder. |
+| [`mod`](#mod) | arithmetic | Elementwise remainder, with the sign of the dividend. |
 | [`neg`](#neg) | arithmetic | Elementwise numeric negation. |
 | [`abs`](#abs) | arithmetic | Elementwise absolute value. |
 | [`sum`](#sum) | arithmetic | Elementwise sum across multiple numeric arguments. |
@@ -27,7 +27,19 @@ _Standard elementwise expression functions for OMLE v0.1._
 | [`log2`](#log2) | math | Elementwise base-2 logarithm. |
 | [`log10`](#log10) | math | Elementwise base-10 logarithm. |
 | [`ln1p`](#ln1p) | math | Elementwise natural logarithm of 1 + x. |
-| [`round`](#round) | math | Elementwise rounding. |
+| [`sin`](#sin) | math | Elementwise sine. |
+| [`cos`](#cos) | math | Elementwise cosine. |
+| [`tan`](#tan) | math | Elementwise tangent. |
+| [`asin`](#asin) | math | Elementwise arcsine. |
+| [`acos`](#acos) | math | Elementwise arccosine. |
+| [`atan`](#atan) | math | Elementwise arctangent. |
+| [`sinh`](#sinh) | math | Elementwise hyperbolic sine. |
+| [`cosh`](#cosh) | math | Elementwise hyperbolic cosine. |
+| [`tanh`](#tanh) | math | Elementwise hyperbolic tangent. |
+| [`expm1`](#expm1) | math | Elementwise exp(x) - 1. |
+| [`hypot`](#hypot) | math | Elementwise Euclidean norm of two values. |
+| [`round`](#round) | math | Elementwise rounding to the nearest integer, ties away from zero. |
+| [`rint`](#rint) | math | Elementwise rounding to the nearest integer, ties to even. |
 | [`floor`](#floor) | math | Elementwise floor. |
 | [`ceil`](#ceil) | math | Elementwise ceil. |
 | [`sign`](#sign) | math | Elementwise sign function. |
@@ -57,6 +69,7 @@ _Standard elementwise expression functions for OMLE v0.1._
 | [`upper`](#upper) | string | Elementwise uppercase conversion. |
 | [`trim`](#trim) | string | Elementwise string trim. |
 | [`substring`](#substring) | string | Elementwise substring extraction. |
+| [`replace`](#replace) | string | Elementwise replacement of every occurrence of a substring. |
 | [`in`](#in) | membership | Test whether a value is in a provided set. |
 | [`not_in`](#not_in) | membership | Test whether a value is not in a provided set. |
 | [`dateDaysSinceYear`](#datedayssinceyear) | datetime | Return the signed day offset from January 1 of a reference year. |
@@ -98,8 +111,11 @@ cast(*x*, *target_type*)
 
 ### Notes
 
-- target_type must name a valid OMLE scalar DataType.
-- Failed conversions yield null or runtime error according to profile; standard v0.1 should prefer null.
+- target_type is a string literal naming an OMLE scalar DataType: an integer type, FLOAT32, FLOAT64, BOOL or STRING.
+- A number cast to an integer type is truncated toward zero; one cast to FLOAT32 is rounded to the nearest float32; one cast to BOOL is true when non-zero.
+- A string cast to a numeric type is parsed as a decimal number; a string that does not parse yields null.
+- A number cast to STRING is written as ECMAScript's Number.prototype.toString writes it: the shortest digits that read back to the same value, in plain notation for 1e-7 <= |x| < 1e21 (1, 2.5, 0.001, 100000) and as d.ddde+n or d.ddde-n otherwise (1e-7, 1.5e+21). NaN, a null, stays null.
+- Null stays null.
 
 ---
 
@@ -208,7 +224,7 @@ div(*x*, *y*)
 ### Notes
 
 - Division always produces a floating-point result, even for integer operands.
-- Division-by-zero behavior is runtime-defined unless constrained by profile.
+- div(x, 0) is null.
 
 ---
 
@@ -238,8 +254,8 @@ floordiv(*x*, *y*)
 
 ### Notes
 
-- For negative operands, behavior follows mathematical floor division, not truncation toward zero.
-- Division-by-zero behavior is runtime-defined unless constrained by profile.
+- For negative operands, behavior follows mathematical floor division, not truncation toward zero: floordiv(-7, 2) = -4.
+- floordiv(x, 0) is null.
 
 ---
 
@@ -247,9 +263,9 @@ floordiv(*x*, *y*)
 
 **Category:** arithmetic  ·  **Since:** 0.1  ·  **Null rule:** strict
 
-Elementwise remainder.
+Elementwise remainder, with the sign of the dividend.
 
-Returns the elementwise remainder associated with floor-style integer division.
+Returns the elementwise remainder of x divided by y, x - y * trunc(x / y): the result has the sign of x, as C's fmod, Java's % and Spark SQL's % give it.
 
 ```
 mod(*x*, *y*)
@@ -269,8 +285,10 @@ mod(*x*, *y*)
 
 ### Notes
 
-- v0.1 restricts mod to integer operands. Floating-point modulo may be added in a future version.
-- For negative operands, mod is defined consistently with floordiv.
+- Operands may be integer or floating-point.
+- mod(7, 3) = 1, mod(-7, 3) = -1, mod(7, -3) = 1, mod(5.5, 2) = 1.5.
+- mod(x, 0) is null.
+- mod is not the remainder of floordiv: for operands of opposite signs, x - y * floordiv(x, y) differs from mod(x, y).
 
 ---
 
@@ -426,6 +444,10 @@ pow(*x*, *y*)
 - **Type:** float_if_numeric(args)
 - **Measure level:** continuous
 
+### Notes
+
+- A null argument yields null.
+
 ---
 
 ## sqrt
@@ -450,6 +472,10 @@ sqrt(*x*)
 
 - **Type:** float_if_numeric(x)
 - **Measure level:** continuous
+
+### Notes
+
+- x < 0 yields null.
 
 ---
 
@@ -501,6 +527,10 @@ log(*x*)
 - **Type:** float_if_numeric(x)
 - **Measure level:** continuous
 
+### Notes
+
+- x <= 0 yields null, as SQL's LN and LOG do.
+
 ---
 
 ## log2
@@ -526,6 +556,10 @@ log2(*x*)
 - **Type:** float_if_numeric(x)
 - **Measure level:** continuous
 
+### Notes
+
+- x <= 0 yields null, as SQL's LN and LOG do.
+
 ---
 
 ## log10
@@ -550,6 +584,10 @@ log10(*x*)
 
 - **Type:** float_if_numeric(x)
 - **Measure level:** continuous
+
+### Notes
+
+- x <= 0 yields null, as SQL's LN and LOG do.
 
 ---
 
@@ -578,13 +616,301 @@ ln1p(*x*)
 
 ---
 
+## sin
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise sine.
+
+Returns the elementwise sine of x, with x in radians.
+
+```
+sin(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## cos
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise cosine.
+
+Returns the elementwise cosine of x, with x in radians.
+
+```
+cos(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## tan
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise tangent.
+
+Returns the elementwise tangent of x, with x in radians.
+
+```
+tan(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## asin
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise arcsine.
+
+Returns the elementwise arcsine of x, in radians in [-pi/2, pi/2].
+
+```
+asin(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+### Notes
+
+- Values outside [-1, 1] yield NaN.
+
+---
+
+## acos
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise arccosine.
+
+Returns the elementwise arccosine of x, in radians in [0, pi].
+
+```
+acos(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+### Notes
+
+- Values outside [-1, 1] yield NaN.
+
+---
+
+## atan
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise arctangent.
+
+Returns the elementwise arctangent of x, in radians in (-pi/2, pi/2).
+
+```
+atan(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## sinh
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise hyperbolic sine.
+
+Returns the elementwise hyperbolic sine of x.
+
+```
+sinh(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## cosh
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise hyperbolic cosine.
+
+Returns the elementwise hyperbolic cosine of x.
+
+```
+cosh(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## tanh
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise hyperbolic tangent.
+
+Returns the elementwise hyperbolic tangent of x.
+
+```
+tanh(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## expm1
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise exp(x) - 1.
+
+Returns the elementwise exponential of x minus 1, computed without the loss of precision near x = 0 that exp(x) - 1 would have.
+
+```
+expm1(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+---
+
+## hypot
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise Euclidean norm of two values.
+
+Returns sqrt(x * x + y * y) elementwise, without intermediate overflow or underflow.
+
+```
+hypot(*x*, *y*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+| `y` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(args)
+- **Measure level:** continuous
+
+### Notes
+
+- If either argument is infinite the result is +infinity, even when the other is NaN.
+
+---
+
 ## round
 
 **Category:** math  ·  **Since:** 0.1  ·  **Null rule:** strict
 
-Elementwise rounding.
+Elementwise rounding to the nearest integer, ties away from zero.
 
-Returns x rounded elementwise.
+Returns x rounded elementwise to the nearest integer-valued number; a value exactly halfway between two integers rounds away from zero.
 
 ```
 round(*x*)
@@ -603,7 +929,38 @@ round(*x*)
 
 ### Notes
 
-- Rounding uses round-half-to-even.
+- round(0.5) = 1, round(1.5) = 2, round(2.5) = 3, round(-0.5) = -1, round(-2.5) = -3.
+- For ties to even use rint.
+
+---
+
+## rint
+
+**Category:** math  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise rounding to the nearest integer, ties to even.
+
+Returns x rounded elementwise to the nearest integer-valued number; a value exactly halfway between two integers rounds to the even one.
+
+```
+rint(*x*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | numeric | no |
+
+### Returns
+
+- **Type:** float_if_numeric(x)
+- **Measure level:** continuous
+
+### Notes
+
+- rint(0.5) = 0, rint(1.5) = 2, rint(2.5) = 2, rint(-2.5) = -2.
+- The result is floating-point even for integer input.
 
 ---
 
@@ -1025,6 +1382,7 @@ if(*condition*, *then_value*, *else_value*)
 
 - Branches are evaluated lazily: only the selected branch is evaluated.
 - The validator must require then_value and else_value to have compatible types and measure levels.
+- A null condition yields null. SQL's IF and CASE WHEN take the else branch there; a converter wraps the condition in coalesce(condition, false).
 
 ---
 
@@ -1135,10 +1493,10 @@ is_not_missing(*x*)
 
 Map input values through explicit key-value pairs.
 
-If x is missing, returns map_missing_to when provided, else null. Otherwise returns the mapped value for the first matching from/to pair. If no mapping matches, returns default_value when provided, else null.
+If x is missing, returns null. Otherwise returns the value of the first from/to pair whose from equals x. The arguments after x are the pairs, from then to; an odd number of them leaves a last one, default_value, returned when no pair matches. Without it an unmatched x yields null.
 
 ```
-map_values(*x*, *pairs..., [default_value=...], [map_missing_to=...])
+map_values(*x*, *pairs...)
 ```
 
 ### Arguments
@@ -1148,13 +1506,6 @@ map_values(*x*, *pairs..., [default_value=...], [map_missing_to=...])
 | `x` | comparable | no |
 | `pairs` | any | yes |
 
-### Optional Parameters
-
-| Name | Kind(s) |
-|------|---------|
-| `default_value` | any |
-| `map_missing_to` | any |
-
 ### Returns
 
 - **Type:** same_as_non_null_result_values(args)
@@ -1162,12 +1513,11 @@ map_values(*x*, *pairs..., [default_value=...], [map_missing_to=...])
 
 ### Notes
 
-- pairs are interpreted as from/to pairs.
-- The validator must require an even number of pair elements.
+- pairs are interpreted as from/to pairs, optionally followed by one default_value.
 - The validator must type-check pair elements as alternating key/value entries.
-- The result type is inferred from mapped values plus optional result-side defaults, not from x or key-side pair entries.
-- If x is missing and map_missing_to is present, map_missing_to is returned.
-- If x is non-missing and no pair matches, default_value is returned when present.
+- The result type is inferred from mapped values and default_value, not from x or key-side pair entries.
+- A missing x is mapped by wrapping the call, coalesce(map_values(...), v) or if(is_missing(x), v, map_values(...)).
+- Apply passes arguments by position only, so the parameter is positional.
 
 ---
 
@@ -1195,6 +1545,10 @@ min(*x*, *y*)
 - **Type:** numeric_promotion(a,b)
 - **Measure level:** continuous
 
+### Notes
+
+- A null argument yields null.
+
 ---
 
 ## max
@@ -1220,6 +1574,10 @@ max(*x*, *y*)
 
 - **Type:** numeric_promotion(a,b)
 - **Measure level:** continuous
+
+### Notes
+
+- A null argument yields null.
 
 ---
 
@@ -1332,6 +1690,10 @@ lower(*x*)
 - **Type:** string
 - **Measure level:** same_as(x)
 
+### Notes
+
+- Full Unicode lowercase mapping, as Python's str.lower() and Java's toLowerCase() give it: one code point can map to several (U+0130 to U+0069 U+0307), and capital sigma (U+03A3) maps to final sigma (U+03C2) at the end of a word -- preceded by a cased letter and not followed by one, case-ignorable characters skipped -- and to small sigma (U+03C3) elsewhere.
+
 ---
 
 ## upper
@@ -1357,6 +1719,10 @@ upper(*x*)
 - **Type:** string
 - **Measure level:** same_as(x)
 
+### Notes
+
+- Full Unicode uppercase mapping, as Python's str.upper() and Java's toUpperCase() give it: one code point can map to several (U+00DF to 'SS').
+
 ---
 
 ## trim
@@ -1365,7 +1731,7 @@ upper(*x*)
 
 Elementwise string trim.
 
-Returns x with leading and trailing whitespace removed elementwise.
+Returns x with leading and trailing space characters (U+0020) removed elementwise, as SQL TRIM does.
 
 ```
 trim(*x*)
@@ -1381,6 +1747,10 @@ trim(*x*)
 
 - **Type:** string
 - **Measure level:** same_as(x)
+
+### Notes
+
+- Other whitespace characters, tab and newline among them, are kept; the omle.text Trim operator removes those.
 
 ---
 
@@ -1413,8 +1783,41 @@ substring(*x*, *start*, *length*)
 
 - start is 0-based and measured in Unicode code points.
 - length is measured in Unicode code points.
-- If start + length exceeds the string length, the result is truncated silently.
+- If start + length exceeds the string length, the result is truncated silently; a start at or past the end yields the empty string.
 - Negative start or length yields null.
+- SQL's SUBSTRING is 1-based and counts a negative position from the end; a converter translates it.
+
+---
+
+## replace
+
+**Category:** string  ·  **Since:** 0.2  ·  **Null rule:** strict
+
+Elementwise replacement of every occurrence of a substring.
+
+Returns x with every non-overlapping occurrence of search, scanned left to right, replaced by replacement.
+
+```
+replace(*x*, *search*, *replacement*)
+```
+
+### Arguments
+
+| Name | Kind(s) | Variadic |
+|------|---------|----------|
+| `x` | string | no |
+| `search` | string | no |
+| `replacement` | string | no |
+
+### Returns
+
+- **Type:** string
+- **Measure level:** same_as(x)
+
+### Notes
+
+- Matching is exact and case-sensitive.
+- An empty search returns x unchanged.
 
 ---
 
@@ -1508,9 +1911,10 @@ dateDaysSinceYear(*x*, *year*)
 
 ### Notes
 
-- v0.1 restricts x to DATE inputs.
+- This version restricts x to DATE inputs.
 - The reference point is the civil date year-01-01.
 - The result is signed and may be negative.
+- x is in days since the Unix epoch; the calendar is the proleptic Gregorian one.
 
 ---
 
@@ -1540,9 +1944,10 @@ dateSecondsSinceYear(*x*, *year*)
 
 ### Notes
 
-- v0.1 restricts x to TIMESTAMP inputs.
+- This version restricts x to TIMESTAMP inputs.
 - The reference point is year-01-01T00:00:00.
 - The result is signed and may be negative.
+- x is in milliseconds since the Unix epoch; the result is (x - ms(year-01-01T00:00:00)) / 1000, fractional when x has a sub-second part.
 
 ---
 
@@ -1571,8 +1976,9 @@ dateSecondsSinceMidnight(*x*)
 
 ### Notes
 
-- v0.1 restricts x to TIME inputs.
+- This version restricts x to TIME inputs.
 - The result is in the range supported by the TIME value domain.
+- x is already in seconds since midnight, so the result is x.
 
 ---
 
@@ -1680,7 +2086,7 @@ stdNormalIDF(*p*)
 
 ### Notes
 
-- p must be in the open interval (0,1).
+- p must be in the open interval (0,1); p = 0 yields -infinity, p = 1 +infinity, and p outside [0, 1] null.
 
 ---
 
@@ -1711,7 +2117,7 @@ normalPDF(*x*, *mean*, *stddev*)
 
 ### Notes
 
-- stddev must be greater than 0.
+- stddev must be greater than 0; otherwise the result is null.
 
 ---
 
@@ -1742,7 +2148,7 @@ normalCDF(*x*, *mean*, *stddev*)
 
 ### Notes
 
-- stddev must be greater than 0.
+- stddev must be greater than 0; otherwise the result is null.
 - The result is in the interval [0,1].
 
 ---
@@ -1774,7 +2180,7 @@ normalIDF(*p*, *mean*, *stddev*)
 
 ### Notes
 
-- p must be in the open interval (0,1).
-- stddev must be greater than 0.
+- p must be in the open interval (0,1); p = 0 and p = 1 yield -infinity and +infinity, and p outside [0, 1] null.
+- stddev must be greater than 0; otherwise the result is null.
 
 ---

@@ -275,7 +275,7 @@ def _raw_registry_data(kind: str) -> dict:
 
 
 def namespace_versions() -> dict[str, str]:
-    """Map every registry namespace to its declared version, e.g. omle.core → 0.1.
+    """Map every registry namespace to its declared version, e.g. omle.core → 0.2.
 
     This is the source of truth for the version a producer records in a model's
     ``operator_imports``. Operator sets are versioned per namespace and move

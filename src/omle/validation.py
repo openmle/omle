@@ -25,7 +25,7 @@ Registry rules (checked when registries are available):
   - OneHotEncode: K == len(categories) if output shape is declared
   - Apply.function names resolve against imported function namespaces
   - Apply argument count falls within the function's declared arity
-  - map_values: pairs argument count is even
+  - map_values: at least one from/to pair after x
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ._format import FORMAT_VERSION, is_supported_format, parse_format_version
+from ._upgrade import upgrade_model
 from .ir.enums import OutputRole, TargetKind
 from .ir.expression import Apply, Expression
 from .ir.function import DefineFunction
@@ -95,6 +96,9 @@ class ModelValidator:
         """
         result = ValidationResult()
         self._check_metadata(model, result)
+        # An older MINOR is checked as its current-format equivalent: what a
+        # later MINOR reads differently is rewritten, the rest is unchanged.
+        model = upgrade_model(model)
         self._check_inputs(model, result)
         self._check_name_ranges(model, result)
         self._check_features(model, result)
@@ -274,8 +278,82 @@ class ModelValidator:
             seen_node_names.add(node.name)
 
             self._check_node_outputs_unique(node, i, r)
+            self._check_tree_bodies(node, f"nodes[{i}]({node.name!r})", r)
 
         self._check_dag(model.nodes, r)
+
+    # ── tree structure (rules 16.1.4 - 16.1.6) ────────────────────────────────
+
+    def _check_tree_bodies(self, node: Node, path: str, r: ValidationResult) -> None:
+        if node.tree is not None:
+            self._check_tree_walk(node.tree, f"{path}.tree", r)
+        if node.tree_ensemble is not None:
+            for t, tree in enumerate(node.tree_ensemble.trees):
+                self._check_tree_walk(tree, f"{path}.tree_ensemble.trees[{t}]", r)
+        if node.composite is not None:
+            for j, inner in enumerate(node.composite.nodes):
+                self._check_tree_bodies(inner, f"{path}.composite.nodes[{j}]({inner.name!r})", r)
+
+    @staticmethod
+    def _check_tree_walk(tree, path: str, r: ValidationResult) -> None:
+        """Every walk from the root, node 0, must end at a leaf.
+
+        A walk follows a branch node's children (16.1.4) and its default_child
+        (16.1.6), the edge a missing value takes. Every index must be in range,
+        no edge may lead back to a node on the current path (16.1.5: a walk
+        would never end), and a branch node must have somewhere to go.
+        """
+        n = tree.num_nodes
+        if n <= 0 or len(tree.node_kind) != n:
+            return                        # array lengths are rule 16.1.1's concern
+        from .ir.enums import TreeNodeKind
+        has_offsets = len(tree.children_offset) == n and len(tree.children_count) == n
+        has_default = len(tree.default_child) == n
+
+        def edges(i: int):
+            out = []
+            if has_offsets:
+                lo, cnt = tree.children_offset[i], tree.children_count[i]
+                if lo < 0 or cnt < 0 or lo + cnt > len(tree.children_index):
+                    r.error(path, f"node {i}: children slice [{lo}, {lo + cnt}) is outside "
+                                  f"children_index (length {len(tree.children_index)})")
+                    return out
+                out += [("child", c) for c in tree.children_index[lo:lo + cnt]]
+            if has_default:
+                out.append(("default_child", tree.default_child[i]))
+            return out
+
+        state = [0] * n                    # 0 unvisited, 1 on the current path, 2 done
+        stack = [(0, None)]
+        state[0] = 1
+        while stack:
+            i, pending = stack[-1]
+            if pending is None:
+                if tree.node_kind[i] == TreeNodeKind.LEAF:
+                    state[i] = 2
+                    stack.pop()
+                    continue
+                pending = edges(i)
+                if not pending:
+                    r.error(path, f"node {i} is a branch with no children and no default_child: "
+                                  f"a walk reaching it ends at no leaf (rule 16.1.5)")
+                stack[-1] = (i, pending)
+            if not pending:
+                state[i] = 2
+                stack.pop()
+                continue
+            kind, c = pending.pop(0)
+            rule = "16.1.6" if kind == "default_child" else "16.1.4"
+            if not 0 <= c < n:
+                r.error(path, f"node {i}: {kind} {c} is outside [0, {n}) (rule {rule})")
+                continue
+            if state[c] == 1:
+                r.error(path, f"node {i}: {kind} {c} leads back to node {c} on the path from "
+                              f"the root, so a walk would never end (rule 16.1.5)")
+                continue
+            if state[c] == 0:
+                state[c] = 1
+                stack.append((c, None))
 
     def _check_node_outputs_unique(self, node: Node, node_idx: int,
                                     r: ValidationResult) -> None:
@@ -730,16 +808,13 @@ class ModelValidator:
                     f"got {n_args}",
                 )
 
-            # map_values: pairs must be even
-            if fn_def.name == "map_values" and n_args >= 1:
-                # args[0] is x; the rest are pairs
-                pair_count = n_args - 1
-                if pair_count % 2 != 0:
-                    r.error(
-                        path,
-                        f"map_values: pairs argument count must be even, "
-                        f"got {pair_count} pair element(s)",
-                    )
+            # map_values: x, then from/to pairs, then optionally a default.
+            if fn_def.name == "map_values" and n_args < 3:
+                r.error(
+                    path,
+                    f"map_values: needs x and at least one from/to pair, got "
+                    f"{n_args} argument(s)",
+                )
 
         # Recurse into arguments
         for k, arg in enumerate(apply.arguments):

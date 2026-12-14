@@ -483,6 +483,13 @@ def _copy_clustering(cl: _ir_bodies.Clustering, msg: Any, pb2: Any) -> None:
         _copy_tensor_value(gm.means, msg.gaussian_mixture.means, pb2)
         _copy_tensor_value(gm.covariances, msg.gaussian_mixture.covariances, pb2)
         msg.gaussian_mixture.covariance_type = gm.covariance_type.value
+        if gm.precisions_cholesky is not None:
+            _copy_tensor_value(gm.precisions_cholesky, msg.gaussian_mixture.precisions_cholesky, pb2)
+        if gm.probability_epsilon is not None:
+            msg.gaussian_mixture.probability_epsilon = float(gm.probability_epsilon)
+        if gm.factorization:
+            msg.gaussian_mixture.factorization = (
+                pb2.GaussianMixtureClustering.Factorization.Value(gm.factorization))
         for lbl in gm.component_labels:
             _copy_scalar(lbl, msg.gaussian_mixture.component_labels.add())
 
