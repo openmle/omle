@@ -1,7 +1,7 @@
 {
   "name": "omle.feature",
-  "version": "0.1",
-  "description": "Feature preprocessing operators for OMLE v0.1.",
+  "version": "0.2",
+  "description": "Feature preprocessing operators for OMLE.",
   "operators": [
     {
       "name": "StandardScaler",
@@ -14,8 +14,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -71,8 +77,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -138,8 +150,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -193,8 +211,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -237,14 +261,20 @@
       "since": "0.1",
       "category": "scaling",
       "kind": "generic",
-      "summary": "Normalize rows according to a selected norm over the combined logical feature space.",
+      "summary": "Divide each row by its l1, l2, max or general p-norm over the combined logical feature space.",
       "inputs": [
         {
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -261,7 +291,25 @@
           "type": "string",
           "required": false,
           "default": "l2",
-          "enum_values": ["l1", "l2", "max"]
+          "enum_values": [
+            "l1",
+            "l2",
+            "max"
+          ],
+          "description": "The norm, when p is absent: l1 = sum |x|, l2 = sqrt(sum x^2), max = max |x|."
+        },
+        {
+          "name": "p",
+          "type": "float",
+          "required": false,
+          "description": "A general p-norm, (sum |x|^p)^(1/p), for p >= 1; +infinity is the max norm. Overrides norm when present."
+        },
+        {
+          "name": "zero_threshold",
+          "type": "float",
+          "required": false,
+          "default": 0.0,
+          "description": "A row whose norm is 0, or below this value, is left unchanged instead of divided. scikit-learn uses 10 * float64 epsilon (2.220446049250313e-15); Spark uses 0."
         }
       ],
       "validation_rules": [
@@ -270,10 +318,13 @@
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
         "The operator first forms the flattened feature vector of width F for each row, then applies row normalization across that full vector.",
-        "The output matrix y has shape [N, F]."
+        "The output matrix y has shape [N, F].",
+        "p, when present, must be >= 1 or +infinity.",
+        "Each row's norm: if p is present, (sum_f |x_f|^p)^(1/p), with p = 1 the sum of |x_f|, p = 2 the square root of the sum of x_f^2, and p = +infinity the largest |x_f|; otherwise as norm names.",
+        "If the norm is 0 or less than zero_threshold, the row is output unchanged; otherwise every value is divided by the norm."
       ],
       "converter_notes": [
-        "Equivalent source operators: sklearn.preprocessing.Normalizer; pyspark.ml.feature.Normalizer.",
+        "Equivalent source operators: sklearn.preprocessing.Normalizer (norm; zero_threshold = 10 * float64 epsilon); pyspark.ml.feature.Normalizer (p, or norm for p = 1, 2, infinity; zero_threshold = 0).",
         "Coverage notes: exact for row-wise normalization semantics.",
         "Lowering notes: the operator flattens all logical input columns into one feature vector per row before applying the selected norm."
       ]
@@ -289,8 +340,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -307,7 +364,10 @@
           "name": "method",
           "type": "string",
           "required": true,
-          "enum_values": ["box_cox", "yeo_johnson"]
+          "enum_values": [
+            "box_cox",
+            "yeo_johnson"
+          ]
         },
         {
           "name": "lambdas",
@@ -365,8 +425,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -393,7 +459,10 @@
           "name": "output_distribution",
           "type": "string",
           "required": true,
-          "enum_values": ["uniform", "normal"]
+          "enum_values": [
+            "uniform",
+            "normal"
+          ]
         }
       ],
       "validation_rules": [
@@ -430,8 +499,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -487,8 +562,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -582,8 +663,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -616,7 +703,11 @@
           "type": "string",
           "required": false,
           "default": "as_is",
-          "enum_values": ["as_is", "as_missing_values", "as_extreme_values"]
+          "enum_values": [
+            "as_is",
+            "as_missing_values",
+            "as_extreme_values"
+          ]
         },
         {
           "name": "map_missing_to",
@@ -665,8 +756,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -699,7 +796,24 @@
           "type": "string",
           "required": false,
           "default": "constant",
-          "enum_values": ["error", "constant", "linear", "continue", "periodic"]
+          "enum_values": [
+            "error",
+            "constant",
+            "linear",
+            "continue",
+            "periodic"
+          ]
+        },
+        {
+          "name": "handle_missing",
+          "type": "string",
+          "required": false,
+          "default": "error",
+          "enum_values": [
+            "error",
+            "zeros"
+          ],
+          "description": "Since 0.2. A missing value's splines: null (error), or 0 (zeros)."
         }
       ],
       "validation_rules": [
@@ -711,7 +825,9 @@
         "degree must be >= 0.",
         "The spline basis is evaluated feature-wise using the fitted knot vectors.",
         "Output feature count is determined by the fitted knots, degree, number of logical input columns, and include_bias.",
-        "The extrapolation attribute controls behavior outside the fitted knot range."
+        "knots is [n_t, F]: each feature's augmented knot vector t (scikit-learn's BSpline.t), the fitted range [t[degree], t[n_t - degree - 1]].",
+        "Each feature gives n = n_t - degree - 1 B-splines (periodic: n - degree, its first degree splines adding the wrapped ones), evaluated as scipy's BSpline is; include_bias = false drops each feature's last spline.",
+        "Outside the fitted range: constant sets the first (below) or last (above) degree columns to their values at the boundary and the rest to 0; linear sets the first (last) degree columns, degree + 1 of them for degree <= 1, to their boundary value plus the distance times their derivative there, the rest 0; continue extends the end polynomials; periodic maps x into the range by its period; error gives null."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.SplineTransformer.",
@@ -730,8 +846,15 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "string_tensor", "integer_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "string_tensor",
+            "integer_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -760,7 +883,12 @@
           "type": "string",
           "required": false,
           "default": "FLOAT32",
-          "enum_values": ["FLOAT32", "FLOAT64", "INT32", "INT64"]
+          "enum_values": [
+            "FLOAT32",
+            "FLOAT64",
+            "INT32",
+            "INT64"
+          ]
         }
       ],
       "validation_rules": [
@@ -790,8 +918,15 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "string_tensor", "integer_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "string_tensor",
+            "integer_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -862,8 +997,15 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "string_tensor", "integer_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "string_tensor",
+            "integer_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -919,7 +1061,9 @@
         {
           "name": "x",
           "required": true,
-          "kinds": ["column"]
+          "kinds": [
+            "column"
+          ]
         }
       ],
       "outputs": [
@@ -947,7 +1091,12 @@
           "type": "string",
           "required": false,
           "default": "INT64",
-          "enum_values": ["INT32", "INT64", "FLOAT32", "FLOAT64"]
+          "enum_values": [
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ]
         }
       ],
       "validation_rules": [
@@ -971,7 +1120,9 @@
         {
           "name": "x",
           "required": true,
-          "kinds": ["column"]
+          "kinds": [
+            "column"
+          ]
         }
       ],
       "outputs": [
@@ -1020,7 +1171,7 @@
       "converter_notes": [
         "Equivalent source operators: PMML MapValues.",
         "Coverage notes: exact for single-key dictionary-style lookup semantics.",
-        "Lowering notes: This v0.1 form supports single-key lookup. Multi-key lookup may be added in a future version."
+        "Lowering notes: This version supports single-key lookup. Multi-key lookup may be added in a future version."
       ]
     },
     {
@@ -1034,8 +1185,15 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "string_tensor", "integer_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "string_tensor",
+            "integer_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1071,7 +1229,11 @@
           "name": "target_kind",
           "type": "string",
           "required": true,
-          "enum_values": ["regression", "binary", "multiclass"]
+          "enum_values": [
+            "regression",
+            "binary",
+            "multiclass"
+          ]
         }
       ],
       "validation_rules": [
@@ -1107,7 +1269,9 @@
         {
           "name": "x",
           "required": true,
-          "kinds": ["column"]
+          "kinds": [
+            "column"
+          ]
         }
       ],
       "outputs": [
@@ -1141,7 +1305,12 @@
           "type": "string",
           "required": false,
           "default": "INT64",
-          "enum_values": ["INT32", "INT64", "FLOAT32", "FLOAT64"]
+          "enum_values": [
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ]
         }
       ],
       "validation_rules": [
@@ -1167,7 +1336,9 @@
         {
           "name": "x",
           "required": true,
-          "kinds": ["label_set_sequence"]
+          "kinds": [
+            "label_set_sequence"
+          ]
         }
       ],
       "outputs": [
@@ -1190,7 +1361,12 @@
           "type": "string",
           "required": false,
           "default": "INT64",
-          "enum_values": ["INT32", "INT64", "FLOAT32", "FLOAT64"]
+          "enum_values": [
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ]
         }
       ],
       "validation_rules": [
@@ -1207,6 +1383,78 @@
       ]
     },
     {
+      "name": "FeatureHasher",
+      "since": "0.2",
+      "category": "encoding",
+      "kind": "generic",
+      "summary": "Hash numeric, boolean and string columns into a fixed-width feature vector.",
+      "inputs": [
+        {
+          "name": "xs",
+          "required": true,
+          "variadic": true,
+          "kinds": [
+            "column",
+            "numeric_tensor",
+            "boolean_tensor",
+            "string_tensor"
+          ],
+          "shape_constraints": [
+            "rank = 1"
+          ]
+        }
+      ],
+      "outputs": [
+        {
+          "name": "y",
+          "type_rule": "float64",
+          "shape_rule": "matrix(n_rows=N,n_cols=K)",
+          "measure_level_rule": "CONTINUOUS"
+        }
+      ],
+      "attributes": [
+        {
+          "name": "num_features",
+          "type": "int",
+          "required": true,
+          "description": "Output width K."
+        },
+        {
+          "name": "column_names",
+          "type": "strings",
+          "required": true,
+          "description": "The source column name of each input in xs, in order. The names are part of the hashed keys."
+        },
+        {
+          "name": "categorical",
+          "type": "ints",
+          "required": false,
+          "description": "One 0/1 flag per input in xs: 1 hashes a numeric input's value as a category instead of adding it. Defaults to all 0."
+        }
+      ],
+      "validation_rules": [
+        "K = num_features.",
+        "num_features must be >= 1.",
+        "At least one input must be present in xs.",
+        "All inputs in xs must have the same leading row dimension N.",
+        "column_names must have exactly one entry per input in xs.",
+        "categorical, when present, must have exactly one entry per input in xs, each 0 or 1.",
+        "The output starts as zeros. Each input contributes to each row independently, and contributions to the same index add.",
+        "bucket(key) = h mod K made non-negative, where h = murmurhash3_x86_32(UTF-8 bytes of key, seed=42) read as a signed 32-bit integer: ((h % K) + K) % K.",
+        "A numeric input with categorical = 0 adds its value v at bucket(name), where name is the input's entry in column_names.",
+        "A string input adds 1 at bucket(name + '=' + value).",
+        "A boolean input adds 1 at bucket(name + '=true') or bucket(name + '=false').",
+        "A numeric input with categorical = 1 adds 1 at bucket(name + '=' + text), where text is the value's decimal form: an integer dtype prints as an integer (3); a floating-point dtype prints as Java's Double.toString does (3.0, 0.001, 1.0E-4, 1.0E7).",
+        "A missing value (null, or NaN in a floating-point input) contributes nothing."
+      ],
+      "converter_notes": [
+        "Equivalent source operators: pyspark.ml.feature.FeatureHasher.",
+        "Coverage notes: exact. Spark's output is a sparse vector; this operator's output is the same values as a dense matrix.",
+        "Lowering notes: record the source column names, not graph tensor names; they are hashed. Spark treats string and boolean columns as categorical regardless of categoricalCols; the categorical flag only changes numeric columns.",
+        "Lowering notes: sklearn.feature_extraction.FeatureHasher hashes differently (seed 0, signed values, dict or string-pair input) and does not map to this operator."
+      ]
+    },
+    {
       "name": "PolynomialFeatures",
       "since": "0.1",
       "category": "basis_expansion",
@@ -1217,8 +1465,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1231,6 +1485,12 @@
       ],
       "attributes": [
         {
+          "name": "powers",
+          "type": "tensor_like",
+          "required": false,
+          "description": "Since 0.2. An integer tensor [K, F]: output column k is the product over logical input columns f of x_f ** powers[k, f] (x ** 0 = 1, a missing x included). When present it defines the output alone and the degree attributes are ignored."
+        },
+        {
           "name": "min_degree",
           "type": "int",
           "required": false,
@@ -1239,7 +1499,8 @@
         {
           "name": "max_degree",
           "type": "int",
-          "required": true
+          "required": false,
+          "description": "Required unless powers is present."
         },
         {
           "name": "interaction_only",
@@ -1259,18 +1520,20 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "The operator first forms the flattened feature space from all logical input columns, then generates polynomial and interaction features over that full space.",
+        "Either powers or max_degree must be present.",
+        "powers, when present, must be an integer tensor of shape [K, F] with F the number of logical input columns and every entry >= 0; the output is [N, K].",
         "min_degree must be >= 0.",
         "max_degree must be >= 0.",
         "max_degree must be >= min_degree.",
-        "If include_bias = false, the constant bias term is omitted.",
-        "If interaction_only = true, only interaction terms with distinct logical input columns are produced.",
-        "Output feature count and ordering follow the fitted polynomial expansion definition."
+        "Without powers, the output columns are, in order: the constant 1 if include_bias = true; then for each degree d from max(1, min_degree) to max_degree, every multiset of d logical input columns (every set of d distinct columns if interaction_only = true), as sorted index tuples in lexicographic order, each column the product of its members. This is scikit-learn's PolynomialFeatures order: for F = 2 and max_degree = 2, [1, x0, x1, x0^2, x0 x1, x1^2].",
+        "min_degree = 0 is the same as min_degree = 1: the constant column is governed by include_bias alone, and appears at most once."
       ],
       "converter_notes": [
-        "Equivalent source operators: sklearn.preprocessing.PolynomialFeatures.",
+        "Equivalent source operators: sklearn.preprocessing.PolynomialFeatures; pyspark.ml.feature PolynomialExpansion and Interaction (as powers).",
         "Coverage notes: exact for fitted polynomial and interaction feature generation semantics.",
-        "Lowering notes: The operator preserves sklearn-compatible output ordering."
-      ]
+        "Lowering notes: write powers (scikit-learn's powers_) where the source has them, so the output does not depend on the generated order; a source whose term order differs from scikit-learn's (Spark's PolynomialExpansion) must write powers."
+      ],
+      "doc": "Each output column is the product of the logical input columns, each raised to a non-negative integer power. The powers come from the powers attribute when it is present; otherwise they are generated from the degree attributes, in scikit-learn's order."
     },
     {
       "name": "TruncatedSVD",
@@ -1283,8 +1546,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1327,8 +1596,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1383,8 +1658,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1439,8 +1720,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1466,7 +1753,14 @@
           "name": "kernel",
           "type": "string",
           "required": true,
-          "enum_values": ["linear", "poly", "rbf", "sigmoid", "cosine", "precomputed"]
+          "enum_values": [
+            "linear",
+            "poly",
+            "rbf",
+            "sigmoid",
+            "cosine",
+            "precomputed"
+          ]
         },
         {
           "name": "gamma",
@@ -1522,8 +1816,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1566,14 +1866,20 @@
       "since": "0.1",
       "category": "dimensionality_reduction",
       "kind": "generic",
-      "summary": "Project the flattened non-negative numeric feature space to a latent space using a fitted non-negative matrix factorization transform.",
+      "summary": "Non-negative coding against fixed NMF components: each row's non-negative least-squares solution, with optional l1 and l2 penalties.",
       "inputs": [
         {
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1588,22 +1894,38 @@
         {
           "name": "components",
           "type": "tensor_like",
-          "required": true
+          "required": true,
+          "description": "H, shape [K, F]."
+        },
+        {
+          "name": "l1_reg",
+          "type": "float",
+          "required": false,
+          "default": 0.0,
+          "description": "l1 penalty on the row's code w."
+        },
+        {
+          "name": "l2_reg",
+          "type": "float",
+          "required": false,
+          "default": 0.0,
+          "description": "l2 penalty on the row's code w."
         }
       ],
       "validation_rules": [
         "Each input in xs must have leading row dimension N.",
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
-        "Let F be the total number of logical input columns contributed by xs.",
-        "The operator first forms the flattened feature space of width F, then applies the fitted NMF transform.",
-        "All input values must be non-negative.",
-        "components must provide a floating-point tensor compatible with F."
+        "Let F be the total number of logical input columns contributed by xs, and K the number of rows of components H, shape [K, F]. The output y has shape [N, K].",
+        "All input values must be non-negative. l1_reg and l2_reg must be >= 0.",
+        "Each row's output is w = argmin over w >= 0 of 0.5 * ||x - w H||^2 + l1_reg * sum(w) + 0.5 * l2_reg * ||w||^2, where x is the row.",
+        "The minimizer is unique when H H^T + l2_reg I is positive definite; a consumer computes it to convergence (for example by coordinate descent from w = 0: w_t = max(0, w_t - (sum_s A[t,s] w_s - b_t) / A[t,t]) with A = H H^T + l2_reg I and b = H x - l1_reg, until no coordinate changes).",
+        "The result for a row depends on that row alone."
       ],
       "converter_notes": [
-        "Equivalent source operators: sklearn.decomposition.NMF.",
-        "Coverage notes: exact for fitted NMF transform inference.",
-        "Lowering notes: Only fitted inference parameters are exported; training-time factorization details are not represented."
+        "Equivalent source operators: sklearn.decomposition.NMF and MiniBatchNMF with the Frobenius loss (beta_loss = 2): l1_reg = n_features * alpha_W * l1_ratio, l2_reg = n_features * alpha_W * (1 - l1_ratio).",
+        "Coverage notes: scikit-learn's transform runs its solver from a fixed start until a tolerance (tol) measured over the whole batch, so its output lies within that tolerance of this solution and can depend on the other rows in the call. This operator gives the exact solution for each row on its own.",
+        "Lowering notes: other beta losses (Kullback-Leibler, Itakura-Saito) minimize a different objective and do not map to this operator."
       ]
     },
     {
@@ -1617,8 +1939,15 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor", "sparse_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor",
+            "sparse_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1637,13 +1966,65 @@
         },
         {
           "name": "doc_topic_prior",
-          "type": "float",
-          "required": false
+          "type": "tensor_like",
+          "required": false,
+          "description": "Dirichlet prior alpha on each document's topic distribution: one value for every topic, or a vector of K values, one per topic. Defaults to 1/K."
         },
         {
           "name": "topic_word_prior",
           "type": "float",
-          "required": false
+          "required": false,
+          "description": "Recorded for reference; the transform does not use it."
+        },
+        {
+          "name": "initial_doc_topic",
+          "type": "tensor_like",
+          "required": false,
+          "description": "Starting value of gamma, a vector of K positive values, the same for every row. Defaults to all ones."
+        },
+        {
+          "name": "max_doc_update_iter",
+          "type": "int",
+          "required": false,
+          "default": 100,
+          "description": "Most iterations per row. 0 means no limit: iterate until the mean change falls below mean_change_tol."
+        },
+        {
+          "name": "mean_change_tol",
+          "type": "float",
+          "required": false,
+          "default": 0.001,
+          "description": "Stop once the mean absolute change of gamma over one iteration is below this value."
+        },
+        {
+          "name": "phi_norm_epsilon",
+          "type": "float",
+          "required": false,
+          "default": 2.220446049250313e-16,
+          "description": "Added to every phi normaliser to keep it non-zero. The default is the float64 machine epsilon."
+        },
+        {
+          "name": "empty_document",
+          "type": "string",
+          "required": false,
+          "default": "prior",
+          "enum_values": [
+            "prior",
+            "zeros"
+          ],
+          "description": "Result for a row whose features are all zero. 'prior': run the iteration as usual, which yields doc_topic_prior normalised to sum to 1. 'zeros': all zeros."
+        },
+        {
+          "name": "digamma",
+          "type": "string",
+          "required": false,
+          "default": "exact",
+          "enum_values": [
+            "exact",
+            "scikit-learn",
+            "commons-math"
+          ],
+          "description": "The digamma function psi the iteration uses. Each framework uses its own approximation, and the results differ by about 3e-9: 'exact' is the true digamma; 'scikit-learn' and 'commons-math' are defined in the validation rules."
         }
       ],
       "validation_rules": [
@@ -1653,11 +2034,26 @@
         "Let F be the total number of logical input columns contributed by xs.",
         "The operator first forms the flattened document-term feature space of width F, then applies the fitted LDA transform.",
         "Input values must be non-negative document-term features.",
-        "components must provide a floating-point tensor compatible with F."
+        "components must provide a floating-point tensor compatible with F.",
+        "Let K be the number of rows of components, which has shape [K, F]. The output y has shape [N, K].",
+        "doc_topic_prior, when it is a vector, and initial_doc_topic must each have K values, all positive.",
+        "max_doc_update_iter must be >= 0. mean_change_tol and phi_norm_epsilon must be >= 0.",
+        "Notation: psi is the digamma function, and E(v)_t = exp(psi(v_t) - psi(sum_s v_s)) for a positive vector v.",
+        "Let B[t, w] = exp(psi(components[t, w]) - psi(sum_u components[t, u])).",
+        "For each row, let W be the features whose value c_w is non-zero.",
+        "Start with gamma = initial_doc_topic and theta = E(gamma).",
+        "Each iteration: for each w in W, phi_w = c_w / (sum_t theta_t * B[t, w] + phi_norm_epsilon). Then gamma_t = theta_t * sum_{w in W} phi_w * B[t, w] + alpha_t, where alpha is doc_topic_prior. Then theta = E(gamma).",
+        "The iteration stops when the mean over topics of |gamma_t - previous gamma_t| is below mean_change_tol, or after max_doc_update_iter iterations when that is non-zero.",
+        "The row's output is gamma / sum(gamma).",
+        "When W is empty and empty_document = 'zeros', the row's output is all zeros and no iteration runs.",
+        "digamma = 'scikit-learn' (scikit-learn's LDA, its Cython psi): psi(x) = -0.5772156649015328606 - 1/x for x <= 1e-6; otherwise r = 0; while x < 6: r -= 1/x, x += 1; then with q = 1/x, r += log(x) - q/2 and, with s = q^2, r -= s * (1/12 - s * (1/120 - s/252)).",
+        "digamma = 'commons-math' (Spark, through Breeze, uses Apache Commons Math 3's Gamma.digamma): psi(x) = -0.577215664901532860606512090082 - 1/x for 0 < x <= 1e-5; for x >= 49, with s = 1/x^2, psi(x) = log(x) - 0.5/x - s * (1/12 + s * (1/120 - s/252)); otherwise psi(x) = psi(x + 1) - 1/x. (Its series adds the 1/(120 x^4) term the true expansion subtracts; that is the function Spark computes.)"
       ],
       "converter_notes": [
-        "Equivalent source operators: sklearn.decomposition.LatentDirichletAllocation.",
+        "Equivalent source operators: sklearn.decomposition.LatentDirichletAllocation; pyspark.ml.clustering.LocalLDAModel and DistributedLDAModel.",
         "Coverage notes: exact for fitted document-topic transform inference.",
+        "Lowering notes: sklearn: components = components_, doc_topic_prior = doc_topic_prior_, max_doc_update_iter and mean_change_tol from the estimator, digamma = 'scikit-learn'; the other new attributes keep their defaults.",
+        "Lowering notes: Spark: components = topicsMatrix transposed, doc_topic_prior = docConcentration (a vector), max_doc_update_iter = 0, phi_norm_epsilon = 1e-100, empty_document = 'zeros', digamma = 'commons-math', and initial_doc_topic = K draws from Gamma(gammaShape, 1/gammaShape). Spark draws them with Breeze from a Mersenne Twister seeded by the model's seed, so they are the same for every row and a converter can reproduce them.",
         "Lowering notes: This operator is intended for fitted transform semantics only; training-time variational learning details are not represented."
       ]
     },
@@ -1672,8 +2068,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1729,8 +2131,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1754,7 +2162,12 @@
           "type": "string",
           "required": false,
           "default": "INT64",
-          "enum_values": ["INT32", "INT64", "FLOAT32", "FLOAT64"]
+          "enum_values": [
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ]
         }
       ],
       "validation_rules": [
@@ -1764,7 +2177,7 @@
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the number of inputs in xs.",
         "thresholds must be a rank-1 tensor of shape [F], one threshold per input.",
-        "Binarization is applied independently to each input: xs[i] >= thresholds[i] → 1, else 0.",
+        "Binarization is applied independently to each input: xs[i] >= thresholds[i] \u2192 1, else 0.",
         "The number of outputs in ys must equal the number of inputs in xs.",
         "Output ys[i] corresponds to input xs[i].",
         "Each output ys[i] must preserve the shape of xs[i]."
@@ -1787,8 +2200,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1806,7 +2225,10 @@
           "type": "string",
           "required": false,
           "default": "missing_only",
-          "enum_values": ["missing_only", "all"]
+          "enum_values": [
+            "missing_only",
+            "all"
+          ]
         },
         {
           "name": "feature_indices",
@@ -1824,7 +2246,12 @@
           "type": "string",
           "required": false,
           "default": "INT64",
-          "enum_values": ["INT32", "INT64", "FLOAT32", "FLOAT64"]
+          "enum_values": [
+            "INT32",
+            "INT64",
+            "FLOAT32",
+            "FLOAT64"
+          ]
         }
       ],
       "validation_rules": [
@@ -1856,8 +2283,14 @@
           "name": "xs",
           "required": true,
           "variadic": true,
-          "kinds": ["column", "matrix", "numeric_tensor"],
-          "shape_constraints": ["rank in {1,2}"]
+          "kinds": [
+            "column",
+            "matrix",
+            "numeric_tensor"
+          ],
+          "shape_constraints": [
+            "rank in {1,2}"
+          ]
         }
       ],
       "outputs": [
@@ -1885,20 +2318,37 @@
           "type": "string",
           "required": false,
           "default": "uniform",
-          "enum_values": ["uniform", "distance"]
+          "enum_values": [
+            "uniform",
+            "distance"
+          ]
         },
         {
           "name": "metric",
           "type": "string",
           "required": false,
           "default": "nan_euclidean",
-          "enum_values": ["nan_euclidean"]
+          "enum_values": [
+            "nan_euclidean"
+          ]
         },
         {
           "name": "keep_empty_features",
           "type": "bool",
           "required": false,
-          "default": false
+          "default": false,
+          "description": "What a column with no observed value in train_features imputes: 0 when true, null when false."
+        },
+        {
+          "name": "distance_formula",
+          "type": "string",
+          "required": false,
+          "default": "direct",
+          "enum_values": [
+            "direct",
+            "expanded"
+          ],
+          "description": "How nan_euclidean distances are computed. 'direct' sums squared differences over the coordinates both rows have (exact). 'expanded' is scikit-learn's formula, whose cancellation the neighbour weights inherit; see the validation rules."
         }
       ],
       "validation_rules": [
@@ -1915,11 +2365,14 @@
         "For each missing logical feature value, neighbors are selected from training rows using the configured metric.",
         "If weights = 'uniform', the imputed value is the arithmetic mean of the selected neighbor values that are observed for that logical feature column.",
         "If weights = 'distance', the imputed value is the distance-weighted mean of the selected neighbor values that are observed for that logical feature column.",
-        "If no selected neighbor has an observed value for a missing logical feature column, the runtime behavior must follow the fitted sklearn-compatible policy represented by keep_empty_features.",
-        "If keep_empty_features = true, logical feature columns that are entirely missing in the fitted training data are retained in the output.",
         "The number of outputs in ys must equal the number of inputs in xs.",
         "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "Each output ys[i] must preserve the shape of xs[i].",
+        "nan_euclidean distance between a row x and a training row y: with P the coordinates present in both, d = sqrt(F / |P| * s), where s depends on distance_formula; d is NaN when P is empty.",
+        "distance_formula = 'direct': s = sum over j in P of (x_j - y_j)^2.",
+        "distance_formula = 'expanded' (scikit-learn's nan_euclidean_distances): set missing coordinates of x and y to 0; s = max(0, max(0, (-2 * sum_j x_j y_j + sum_j x_j^2) + sum_j y_j^2) - sum over j missing in y of x_j^2 - sum over j missing in x of y_j^2), evaluated in that order.",
+        "For each missing column f of a row, the donors are the training rows where f is present; the n = min(n_neighbors, number of donors) nearest are averaged, a donor at NaN distance weighing 0. weights = 'distance' weighs by 1/d, except that when any of the n is at distance 0 only those count. With no donor at a finite distance the column's training mean is used.",
+        "A logical column with no observed value in train_features has no donor: each of its missing values is 0 when keep_empty_features = true, and null otherwise. (scikit-learn drops such a column from its output unless keep_empty_features; a converter selects the remaining columns after this operator.)"
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.impute.KNNImputer.",

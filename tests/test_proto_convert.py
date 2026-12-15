@@ -74,12 +74,12 @@ def _print_proto_json(msg, label: str, enabled: bool) -> None:
 def _build_linear_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.1.0",
+            format_version="0.2.0",
             name="linear_iris",
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],
         ),
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
         inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
         outputs=[OutputSpec(name="y_pred", role=OutputRole.PREDICTION)],
         model_schema=ModelSchema(
@@ -138,7 +138,7 @@ def _build_tree_ensemble_model() -> OMLEModel:
     )
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.1.0",
+            format_version="0.2.0",
             name="tree_ensemble_model",
             producer="test",
         ),
@@ -165,11 +165,11 @@ def _build_tree_ensemble_model() -> OMLEModel:
 def _build_function_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.1.0",
+            format_version="0.2.0",
             name="function_model",
             producer="test",
         ),
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         inputs=[InputSpec(name="X")],
         outputs=[OutputSpec(name="y", role=OutputRole.PREDICTION)],
         nodes=[],
@@ -198,7 +198,7 @@ def test_ir_to_proto_linear(proto_json):
     _print_proto_json(msg, "Linear model proto JSON", proto_json)
 
     assert msg.metadata.name == "linear_iris"
-    assert msg.metadata.format_version == "0.1.0"
+    assert msg.metadata.format_version == "0.2.0"
     assert len(msg.inputs) == 1
     assert msg.inputs[0].name == "X"
     assert len(msg.outputs) == 1
@@ -303,7 +303,7 @@ def test_proto_roundtrip_metadata(proto_json):
     original = _build_linear_model()
     recovered = proto_to_ir(ir_to_proto(original))
 
-    assert recovered.metadata.format_version == "0.1.0"
+    assert recovered.metadata.format_version == "0.2.0"
     assert recovered.metadata.producer == "test"
     assert recovered.metadata.source_frameworks[0].name == "scikit-learn"
 
@@ -317,6 +317,22 @@ def test_proto_roundtrip_tensor_entries(proto_json):
     coef_entry = next(e for e in recovered.tensor_entries if e.id == "coef")
     assert coef_entry is not None
     assert len(coef_entry.dense.float32_data) == 12
+
+
+def test_proto_roundtrip_sparse_tensor_entry():
+    """A sparse constant (a KNN's or an SVM's training points fitted on
+    sparse data) serialises and comes back with its shape and CSR arrays."""
+    from omle import CSRMatrix, SparseTensor, TensorEntry
+    model = _build_linear_model()
+    model.tensor_entries.append(TensorEntry(id="points", sparse=SparseTensor(
+        name="points", type=TensorType(dtype=DataType.FLOAT64, shape=[2, 3]),
+        csr=CSRMatrix(indices=[0, 2, 1], indptr=[0, 2, 3], float64_data=[1.5, -2.0, 4.0]))))
+    recovered = proto_to_ir(ir_to_proto(model))
+    entry = next(e for e in recovered.tensor_entries if e.id == "points")
+    assert entry.sparse.type.shape == [2, 3]
+    assert entry.sparse.csr.indices == [0, 2, 1]
+    assert entry.sparse.csr.indptr == [0, 2, 3]
+    assert entry.sparse.csr.float64_data == [1.5, -2.0, 4.0]
 
 
 def test_proto_roundtrip_model_schema(proto_json):
@@ -339,7 +355,7 @@ def test_int64_fields_survive_a_proto_roundtrip():
     TypeError: 'str' object cannot be interpreted as an integer.
     """
     model = OMLEModel(
-        metadata=ModelMetadata(format_version="0.1.0", name="int64"),
+        metadata=ModelMetadata(format_version="0.2.0", name="int64"),
         inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
         outputs=[OutputSpec(name="y", type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
                             role=OutputRole.PREDICTION)],
@@ -353,3 +369,31 @@ def test_int64_fields_survive_a_proto_roundtrip():
 
     # The load → save path must not raise.
     assert ir_to_proto(recovered).SerializeToString() == ir_to_proto(model).SerializeToString()
+
+
+def test_gaussian_mixture_precisions_and_epsilon_round_trip():
+    """The fields added to GaussianMixtureClustering survive IR -> proto -> IR."""
+    from omle.ir.bodies import Clustering, GaussianMixtureClustering
+    from omle.ir.enums import CovarianceType, DataType, TaskType
+    from omle.ir.interface import InputSpec, OutputSpec
+    from omle.ir.model import OMLEModel
+    from omle.ir.node import Node, NodeInput, NodeOutput
+    from omle.ir.tensor import Tensor
+    from omle.ir.types import NameRef, TensorType, TensorValue
+    from omle.proto.convert import ir_to_proto, proto_to_ir
+
+    def tv(shape, data):
+        return TensorValue(tensor=Tensor(type=TensorType(dtype=DataType.FLOAT64, shape=shape),
+                                         float64_data=data))
+    gm = GaussianMixtureClustering(
+        weights=tv([1], [1.0]), means=tv([1, 1], [0.0]), covariances=tv([1, 1, 1], [4.0]),
+        covariance_type=CovarianceType.FULL, precisions_cholesky=tv([1, 1, 1], [0.5]),
+        probability_epsilon=2.220446049250313e-16, factorization="EIGEN_PSEUDO_INVERSE")
+    node = Node(name="c", domain="omle.ml", op="Clustering", inputs=[NodeInput(name=NameRef("X"))],
+                outputs=[NodeOutput(name="cluster_id")],
+                clustering=Clustering(task_type=TaskType.CLUSTERING, gaussian_mixture=gm))
+    model = OMLEModel(inputs=[InputSpec(name="X")], outputs=[OutputSpec(name="cluster_id")], nodes=[node])
+    back = proto_to_ir(ir_to_proto(model)).nodes[0].clustering.gaussian_mixture
+    assert back.probability_epsilon == 2.220446049250313e-16
+    assert back.precisions_cholesky is not None
+    assert back.factorization == "EIGEN_PSEUDO_INVERSE"

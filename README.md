@@ -14,11 +14,12 @@ OMLE provides a compact Protocol Buffers representation for trained ML models to
 ```text
 scikit-learn ─┐                         ┌─► Python
 Spark ML ─────┤                         ├─► C/C++
-XGBoost ──────┤                         ├─► Java/Scala
-LightGBM ─────┼──► OMLE (.omle) ────────┼─► Spark
-CatBoost ─────┤                         ├─► JavaScript
-... ──────────┘                         ├─► REST / gRPC
-                                        └─► ...
+statsmodels ──┤                         ├─► Java / Scala
+XGBoost ──────┤                         ├─► Spark
+LightGBM ─────┼──► OMLE (.omle) ────────┼─► JavaScript
+CatBoost ─────┤                         ├─► REST / gRPC
+mlxtend ──────┤                         ├─► Model Viewer / Inference Playback
+... ──────────┘                         └─► ...
 ```
 
 ## Why OMLE?
@@ -36,6 +37,7 @@ OMLE provides:
 - **Compact Protocol Buffers serialization**
 - **Embedded verification, warm-up, and sample data**
 - **Versioned operators and functions**
+- **Precision as part of the model**: a model declares the precision it computes in, and every conforming runtime computes exactly that
 - **Cross-language inference**
 
 OMLE uses a hybrid representation combining a logical schema, an operator graph, and structured model definitions where preserving ML semantics matters.
@@ -74,7 +76,7 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 ```python
 from omle import export_omle
 
-# scikit-learn, XGBoost, LightGBM, CatBoost
+# scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels results
 export_omle(
     sklearn_pipeline,
     "model.omle",
@@ -167,15 +169,15 @@ omle view model.omle
 
 Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle-convert).
 
-| Framework | Status | Notes |
+| Framework | Coverage | Notes |
 |---|---|---|
-| scikit-learn | Available | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
-| Spark ML | Available | Fitted pipelines, native Spark ML operators, XGBoost4J, SynapseML LightGBM |
-| XGBoost | Available | scikit-learn wrappers, native `Booster`, JSON models |
-| LightGBM | Available | scikit-learn wrappers, native `Booster`, text models |
-| CatBoost | Available | scikit-learn wrappers, native models, CBM and JSON |
-| PMML | Planned | Interoperability and compatibility use cases |
-| ... | Planned | Additional frameworks and model ecosystems |
+| scikit-learn | 183 of scikit-learn 1.9's 208 classes; the rest are listed with the reason | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
+| Spark ML | All 27 of Spark 4.3's model classes and all 37 of its feature and text transformers; 6 third-party models (`xgboost.spark`, XGBoost4J, SynapseML LightGBM) | Every saved Spark ML model and transformer class (pipelines, `RFormula`, `SQLTransformer`, LDA, ALS, FPGrowth, LSH, …) |
+| statsmodels | 23 model classes | Linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
+| XGBoost | 5 scikit-learn wrappers, `Booster`, JSON | Random-forest and ranking models; categorical features |
+| LightGBM | 3 scikit-learn wrappers, `Booster`, text | Ranking models; categorical features |
+| CatBoost | 3 model classes, CBM and JSON | Categorical features: one-hot splits and CTRs, over feature combinations |
+| mlxtend | Association rules | From `apriori`, `fpgrowth` or `fpmax`, through `association_rules` |
 
 Support continues to expand as OMLE evolves toward v1.
 

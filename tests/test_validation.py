@@ -27,7 +27,7 @@ from omle import (
 
 def _minimal_valid_model() -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.1.0", name="test"),
+        metadata=ModelMetadata(format_version="0.2.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=[OutputSpec(name="X", role=OutputRole.PREDICTION)],
     )
@@ -409,3 +409,72 @@ def test_sample_inputs_bad_tensor_ref():
     result = validate(model)
     assert not result.is_valid
     assert any("does not match any tensor_entry" in e.message for e in result.errors)
+
+
+# ── tree structure: every walk from the root ends at a leaf (16.1.4 - 16.1.6) ──
+
+def _tree_model(default_child, children_index=(1, 2), kinds=None, ensemble=False):
+    from omle import Tree, TreeEnsemble, TreeNodeKind
+    kinds = kinds or [TreeNodeKind.BRANCH, TreeNodeKind.LEAF, TreeNodeKind.LEAF]
+    n = len(kinds)
+    tree = Tree(num_nodes=n, node_kind=kinds, split_feature=[0] * n,
+                children_index=list(children_index),
+                children_offset=[0] + [len(children_index)] * (n - 1),
+                children_count=[len(children_index)] + [0] * (n - 1),
+                default_child=list(default_child))
+    node = Node(name="t", domain="omle.ml", op="TreeEnsemble" if ensemble else "Tree",
+                inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")])
+    if ensemble:
+        node.tree_ensemble = TreeEnsemble(trees=[tree])
+    else:
+        node.tree = tree
+    return OMLEModel(metadata=ModelMetadata(format_version="0.2.0", name="test"),
+                     inputs=[InputSpec(name="X")],
+                     outputs=[OutputSpec(name="y", role=OutputRole.PREDICTION)],
+                     nodes=[node])
+
+
+def _walk_errors(model):
+    return [e.message for e in validate(model, use_registry=False).errors if "rule 16.1" in e.message]
+
+
+@pytest.mark.parametrize("ensemble", [False, True])
+def test_tree_default_child_down_the_tree_is_valid(ensemble):
+    assert _walk_errors(_tree_model([2, -1, -1], ensemble=ensemble)) == []
+
+
+@pytest.mark.parametrize("ensemble", [False, True])
+def test_tree_default_child_back_to_the_root_never_ends(ensemble):
+    """What a Spark converter once produced: a missing value at node 0 went
+    back to node 0, and the runtime looped forever."""
+    errors = _walk_errors(_tree_model([0, -1, -1], ensemble=ensemble))
+    assert len(errors) == 1 and "never end" in errors[0] and "16.1.5" in errors[0]
+
+
+def test_tree_default_child_back_to_an_ancestor_never_ends():
+    from omle import TreeNodeKind
+    branch, leaf = TreeNodeKind.BRANCH, TreeNodeKind.LEAF
+    # 0 -> (1, 2); 1 -> (3, 4) with default_child 0
+    from omle import Tree
+    model = _tree_model([2, 0, -1, -1, -1], kinds=[branch, branch, leaf, leaf, leaf])
+    t = model.nodes[0].tree
+    model.nodes[0].tree = Tree(num_nodes=5, node_kind=t.node_kind, split_feature=[0] * 5,
+                               children_index=[1, 2, 3, 4], children_offset=[0, 2, 4, 4, 4],
+                               children_count=[2, 2, 0, 0, 0], default_child=[2, 0, -1, -1, -1])
+    errors = _walk_errors(model)
+    assert len(errors) == 1 and "node 1: default_child 0" in errors[0]
+
+
+def test_tree_indices_out_of_range():
+    errors = _walk_errors(_tree_model([7, -1, -1], children_index=(1, 5)))
+    assert any("child 5 is outside" in e and "16.1.4" in e for e in errors)
+    assert any("default_child 7 is outside" in e and "16.1.6" in e for e in errors)
+
+
+def test_tree_branch_with_nowhere_to_go():
+    from omle import Tree, TreeNodeKind
+    model = _tree_model([2, -1, -1])
+    model.nodes[0].tree = Tree(num_nodes=1, node_kind=[TreeNodeKind.BRANCH], split_feature=[0],
+                               children_offset=[0], children_count=[0])
+    errors = _walk_errors(model)
+    assert len(errors) == 1 and "no children and no default_child" in errors[0]

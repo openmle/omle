@@ -129,7 +129,7 @@ Document user-visible rules in `docs/validation-rules.md`.
 
 Run `ruff check .` before pushing; `ruff check --fix .` handles most findings.
 Configuration lives in `[tool.ruff]` in `pyproject.toml`, and CI runs it on
-every push.
+every push. The dev extra pins `ruff` to the version of the `ruff-pre-commit` hook in `.pre-commit-config.yaml`, so a local `ruff check` and CI agree; change the two together.
 
 Two deliberate notes on how far the enforcement goes:
 
@@ -173,13 +173,24 @@ that fails before your fix is the most useful thing you can include.
 
 The format is **pre-1.0** and stabilizing toward v1:
 
-- `ModelMetadata.format_version` is `0.1.0`
-- Operator and function namespaces are at version `0.1`
+- The format version (`ModelMetadata.format_version`) is stated once, in the
+  header of `protobuf/omle.proto`; `FORMAT_VERSION` in `src/omle/_format.py`
+  must match it, and a test checks that they do
+- Each operator and function namespace states its version in the `version`
+  field of its file under `registries/`
 
-Until v1, MINOR bumps may include breaking changes. Additive changes — new
-optional proto fields, new operators, new functions — are preferred over
-changes to existing semantics. If a change alters what an existing valid model
-means, say so explicitly in the pull request.
+Don't write version numbers anywhere else: say "this version" instead, so a
+bump changes one line, not a search through the docs.
+
+Older documents keep their meaning: a tool reads a model of an older MINOR
+without a warning, as that MINOR defined it. Additive changes — new optional
+proto fields, new operators, new functions — are preferred. A change that
+alters what something an existing document can contain means needs a
+compatibility step, keyed on the declared version, that rewrites an older
+document into its current equivalent; add it to `src/omle/_upgrade.py`,
+omle-runtime's `upgrade_document` and omle.js's `upgradeModel` together, with a
+test that an older document scores as before. Say so explicitly in the pull
+request.
 
 Changes here ripple outward: the converters emit what this repo defines, and the
 runtimes consume it. If your change affects the wire format or an operator

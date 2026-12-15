@@ -208,7 +208,7 @@ def _copy_sparse_tensor(st: _ir_tensor.SparseTensor, msg: Any, pb2: Any) -> None
         _copy_scalar(st.default_value, msg.default_value)
     if st.csr is not None:
         _copy_csr_matrix(st.csr, msg.csr, pb2)
-    msg.attributes.update(st.attributes)
+    # The SparseTensor message has no attributes field: the IR's stay in the IR.
 
 
 def _copy_tensor_entry(entry: _ir_tensor.TensorEntry, msg: Any, pb2: Any) -> None:
@@ -483,6 +483,13 @@ def _copy_clustering(cl: _ir_bodies.Clustering, msg: Any, pb2: Any) -> None:
         _copy_tensor_value(gm.means, msg.gaussian_mixture.means, pb2)
         _copy_tensor_value(gm.covariances, msg.gaussian_mixture.covariances, pb2)
         msg.gaussian_mixture.covariance_type = gm.covariance_type.value
+        if gm.precisions_cholesky is not None:
+            _copy_tensor_value(gm.precisions_cholesky, msg.gaussian_mixture.precisions_cholesky, pb2)
+        if gm.probability_epsilon is not None:
+            msg.gaussian_mixture.probability_epsilon = float(gm.probability_epsilon)
+        if gm.factorization:
+            msg.gaussian_mixture.factorization = (
+                pb2.GaussianMixtureClustering.Factorization.Value(gm.factorization))
         for lbl in gm.component_labels:
             _copy_scalar(lbl, msg.gaussian_mixture.component_labels.add())
 

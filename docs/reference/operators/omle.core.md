@@ -1,8 +1,8 @@
 # omle.core — Operators
 
-_Core graph operators for OMLE v0.1._
+_Core graph operators for OMLE._
 
-**Registry version:** 0.1
+**Registry version:** 0.2
 
 ## Operators
 
@@ -320,6 +320,7 @@ Produce derived column or tensor values from an embedded Expression.
 - The expression must resolve only names visible in the node input namespace.
 - Rank-1 inputs are interpreted as [N] columns.
 - Rank-2 inputs are interpreted as [N, F] matrices whose trailing dimension contains logical columns.
+- When the first input is a [N, F] matrix with F > 1, the expression is evaluated once per column, that input standing for the column, and the result is [N, F].
 - Tensor inputs may be referenced by name, but the expression must have a statically inferable output shape.
 - The expression result must preserve the leading batch dimension N.
 - The expression result must be a [N] column or a tensor whose first dimension is N.
@@ -797,6 +798,11 @@ Elementwise median across aligned tensors.
 
 _(none)_
 
+### Validation Rules
+
+- All inputs must have the same shape.
+- Each element of the output is the median of the inputs' elements at that position: the middle value for an odd number of inputs, the mean of the two middle values for an even number.
+
 ### Converter Notes
 
 - Equivalent source operators: element-wise median aggregation across model outputs or numeric tensors.
@@ -826,6 +832,10 @@ Majority vote over aligned class-label columns.
 ### Attributes
 
 _(none)_
+
+### Validation Rules
+
+- Each input is one voter's label column [N]; the output is the label most of them give, a tie going to the smallest label (np.argmax over np.bincount, as scikit-learn's hard VotingClassifier).
 
 ### Converter Notes
 
@@ -858,6 +868,11 @@ Weighted majority vote over aligned class-label columns.
 | Name | Type | Required | Default | Enum Values |
 |------|------|----------|---------|-------------|
 | `weights` | floats | yes |  |  |
+
+### Validation Rules
+
+- weights holds one weight per input.
+- The output is the label with the largest total weight, a tie going to the smallest label (as scikit-learn's hard VotingClassifier with weights).
 
 ### Converter Notes
 

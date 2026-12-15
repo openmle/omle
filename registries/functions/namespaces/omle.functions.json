@@ -1,7 +1,7 @@
 {
   "name": "omle.functions",
-  "version": "0.1",
-  "description": "Standard elementwise expression functions for OMLE v0.1.",
+  "version": "0.2",
+  "description": "Standard elementwise expression functions for OMLE. Null is NaN in a numeric result. A string result has no null: where a function's result would be null, a string-valued one yields the empty string.",
   "functions": [
     {
       "name": "cast",
@@ -10,8 +10,18 @@
       "summary": "Elementwise type conversion.",
       "description": "Converts x elementwise to the requested target type.",
       "arguments": [
-        { "name": "x", "kinds": ["any"] },
-        { "name": "target_type", "kinds": ["string"] }
+        {
+          "name": "x",
+          "kinds": [
+            "any"
+          ]
+        },
+        {
+          "name": "target_type",
+          "kinds": [
+            "string"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "target_type",
@@ -19,11 +29,13 @@
       },
       "null_rule": "strict",
       "notes": [
-        "target_type must name a valid OMLE scalar DataType.",
-        "Failed conversions yield null or runtime error according to profile; standard v0.1 should prefer null."
+        "target_type is a string literal naming an OMLE scalar DataType: an integer type, FLOAT32, FLOAT64, BOOL or STRING.",
+        "A number cast to an integer type is truncated toward zero; one cast to FLOAT32 is rounded to the nearest float32; one cast to BOOL is true when non-zero.",
+        "A string cast to a numeric type is parsed as a decimal number; a string that does not parse yields null.",
+        "A number cast to STRING is written as ECMAScript's Number.prototype.toString writes it: the shortest digits that read back to the same value, in plain notation for 1e-7 <= |x| < 1e21 (1, 2.5, 0.001, 100000) and as d.ddde+n or d.ddde-n otherwise (1e-7, 1.5e+21). NaN, a null, stays null.",
+        "Null stays null."
       ]
     },
-
     {
       "name": "add",
       "since": "0.1",
@@ -31,8 +43,18 @@
       "summary": "Elementwise numeric addition.",
       "description": "Returns the elementwise sum of x and y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
@@ -47,8 +69,18 @@
       "summary": "Elementwise numeric subtraction.",
       "description": "Returns the elementwise difference x - y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
@@ -63,8 +95,18 @@
       "summary": "Elementwise numeric multiplication.",
       "description": "Returns the elementwise product of x and y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
@@ -79,8 +121,18 @@
       "summary": "Elementwise numeric division.",
       "description": "Returns the elementwise quotient x / y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_division(x,y)",
@@ -89,7 +141,7 @@
       "null_rule": "strict",
       "notes": [
         "Division always produces a floating-point result, even for integer operands.",
-        "Division-by-zero behavior is runtime-defined unless constrained by profile."
+        "div(x, 0) is null."
       ]
     },
     {
@@ -99,8 +151,18 @@
       "summary": "Elementwise floor-style integer division.",
       "description": "Returns the elementwise integer quotient of x divided by y using mathematical floor semantics.",
       "arguments": [
-        { "name": "x", "kinds": ["integer"] },
-        { "name": "y", "kinds": ["integer"] }
+        {
+          "name": "x",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "integer"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
@@ -108,19 +170,29 @@
       },
       "null_rule": "strict",
       "notes": [
-        "For negative operands, behavior follows mathematical floor division, not truncation toward zero.",
-        "Division-by-zero behavior is runtime-defined unless constrained by profile."
+        "For negative operands, behavior follows mathematical floor division, not truncation toward zero: floordiv(-7, 2) = -4.",
+        "floordiv(x, 0) is null."
       ]
     },
     {
       "name": "mod",
       "since": "0.1",
       "category": "arithmetic",
-      "summary": "Elementwise remainder.",
-      "description": "Returns the elementwise remainder associated with floor-style integer division.",
+      "summary": "Elementwise remainder, with the sign of the dividend.",
+      "description": "Returns the elementwise remainder of x divided by y, x - y * trunc(x / y): the result has the sign of x, as C's fmod, Java's % and Spark SQL's % give it.",
       "arguments": [
-        { "name": "x", "kinds": ["integer"] },
-        { "name": "y", "kinds": ["integer"] }
+        {
+          "name": "x",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "integer"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
@@ -128,8 +200,10 @@
       },
       "null_rule": "strict",
       "notes": [
-        "v0.1 restricts mod to integer operands. Floating-point modulo may be added in a future version.",
-        "For negative operands, mod is defined consistently with floordiv."
+        "Operands may be integer or floating-point.",
+        "mod(7, 3) = 1, mod(-7, 3) = -1, mod(7, -3) = 1, mod(5.5, 2) = 1.5.",
+        "mod(x, 0) is null.",
+        "mod is not the remainder of floordiv: for operands of opposite signs, x - y * floordiv(x, y) differs from mod(x, y)."
       ]
     },
     {
@@ -139,7 +213,12 @@
       "summary": "Elementwise numeric negation.",
       "description": "Returns the elementwise negation of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "same_as(x)",
@@ -154,7 +233,12 @@
       "summary": "Elementwise absolute value.",
       "description": "Returns the elementwise absolute value of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "same_as(x)",
@@ -169,8 +253,19 @@
       "summary": "Elementwise sum across multiple numeric arguments.",
       "description": "Returns the elementwise sum of all provided numeric arguments.",
       "arguments": [
-        { "name": "x1", "kinds": ["numeric"] },
-        { "name": "x2", "kinds": ["numeric"], "variadic": true }
+        {
+          "name": "x1",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "x2",
+          "kinds": [
+            "numeric"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(args)",
@@ -185,8 +280,19 @@
       "summary": "Elementwise average across multiple numeric arguments.",
       "description": "Returns the elementwise arithmetic mean of all provided numeric arguments.",
       "arguments": [
-        { "name": "x1", "kinds": ["numeric"] },
-        { "name": "x2", "kinds": ["numeric"], "variadic": true }
+        {
+          "name": "x1",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "x2",
+          "kinds": [
+            "numeric"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(args)",
@@ -201,8 +307,19 @@
       "summary": "Elementwise product across multiple numeric arguments.",
       "description": "Returns the elementwise product of all provided numeric arguments.",
       "arguments": [
-        { "name": "x1", "kinds": ["numeric"] },
-        { "name": "x2", "kinds": ["numeric"], "variadic": true }
+        {
+          "name": "x1",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "x2",
+          "kinds": [
+            "numeric"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(args)",
@@ -210,7 +327,6 @@
       },
       "null_rule": "strict"
     },
-
     {
       "name": "pow",
       "since": "0.1",
@@ -218,14 +334,27 @@
       "summary": "Elementwise exponentiation.",
       "description": "Returns x raised elementwise to the power y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(args)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "A null argument yields null."
+      ]
     },
     {
       "name": "sqrt",
@@ -234,13 +363,21 @@
       "summary": "Elementwise square root.",
       "description": "Returns the elementwise square root of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "x < 0 yields null."
+      ]
     },
     {
       "name": "exp",
@@ -249,7 +386,12 @@
       "summary": "Elementwise exponential.",
       "description": "Returns the elementwise exponential of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
@@ -264,13 +406,21 @@
       "summary": "Elementwise natural logarithm.",
       "description": "Returns the elementwise natural logarithm of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "x <= 0 yields null, as SQL's LN and LOG do."
+      ]
     },
     {
       "name": "log2",
@@ -279,13 +429,21 @@
       "summary": "Elementwise base-2 logarithm.",
       "description": "Returns the elementwise base-2 logarithm of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "x <= 0 yields null, as SQL's LN and LOG do."
+      ]
     },
     {
       "name": "log10",
@@ -294,13 +452,21 @@
       "summary": "Elementwise base-10 logarithm.",
       "description": "Returns the elementwise base-10 logarithm of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "x <= 0 yields null, as SQL's LN and LOG do."
+      ]
     },
     {
       "name": "ln1p",
@@ -309,7 +475,12 @@
       "summary": "Elementwise natural logarithm of 1 + x.",
       "description": "Returns the elementwise natural logarithm of 1 + x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
@@ -318,13 +489,253 @@
       "null_rule": "strict"
     },
     {
+      "name": "sin",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise sine.",
+      "description": "Returns the elementwise sine of x, with x in radians.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "cos",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise cosine.",
+      "description": "Returns the elementwise cosine of x, with x in radians.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "tan",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise tangent.",
+      "description": "Returns the elementwise tangent of x, with x in radians.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "asin",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise arcsine.",
+      "description": "Returns the elementwise arcsine of x, in radians in [-pi/2, pi/2].",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Values outside [-1, 1] yield NaN."
+      ]
+    },
+    {
+      "name": "acos",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise arccosine.",
+      "description": "Returns the elementwise arccosine of x, in radians in [0, pi].",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Values outside [-1, 1] yield NaN."
+      ]
+    },
+    {
+      "name": "atan",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise arctangent.",
+      "description": "Returns the elementwise arctangent of x, in radians in (-pi/2, pi/2).",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "sinh",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise hyperbolic sine.",
+      "description": "Returns the elementwise hyperbolic sine of x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "cosh",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise hyperbolic cosine.",
+      "description": "Returns the elementwise hyperbolic cosine of x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "tanh",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise hyperbolic tangent.",
+      "description": "Returns the elementwise hyperbolic tangent of x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "expm1",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise exp(x) - 1.",
+      "description": "Returns the elementwise exponential of x minus 1, computed without the loss of precision near x = 0 that exp(x) - 1 would have.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "hypot",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise Euclidean norm of two values.",
+      "description": "Returns sqrt(x * x + y * y) elementwise, without intermediate overflow or underflow.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(args)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "If either argument is infinite the result is +infinity, even when the other is NaN."
+      ]
+    },
+    {
       "name": "round",
       "since": "0.1",
       "category": "math",
-      "summary": "Elementwise rounding.",
-      "description": "Returns x rounded elementwise.",
+      "summary": "Elementwise rounding to the nearest integer, ties away from zero.",
+      "description": "Returns x rounded elementwise to the nearest integer-valued number; a value exactly halfway between two integers rounds away from zero.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "same_as(x)",
@@ -332,7 +743,32 @@
       },
       "null_rule": "strict",
       "notes": [
-        "Rounding uses round-half-to-even."
+        "round(0.5) = 1, round(1.5) = 2, round(2.5) = 3, round(-0.5) = -1, round(-2.5) = -3.",
+        "For ties to even use rint."
+      ]
+    },
+    {
+      "name": "rint",
+      "since": "0.2",
+      "category": "math",
+      "summary": "Elementwise rounding to the nearest integer, ties to even.",
+      "description": "Returns x rounded elementwise to the nearest integer-valued number; a value exactly halfway between two integers rounds to the even one.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "rint(0.5) = 0, rint(1.5) = 2, rint(2.5) = 2, rint(-2.5) = -2.",
+        "The result is floating-point even for integer input."
       ]
     },
     {
@@ -342,7 +778,12 @@
       "summary": "Elementwise floor.",
       "description": "Returns the elementwise floor of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "same_as(x)",
@@ -357,7 +798,12 @@
       "summary": "Elementwise ceil.",
       "description": "Returns the elementwise ceiling of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "same_as(x)",
@@ -372,7 +818,12 @@
       "summary": "Elementwise sign function.",
       "description": "Returns -1 for negative values, 0 for zero, and 1 for positive values.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "int64",
@@ -387,8 +838,18 @@
       "summary": "Elementwise threshold comparison.",
       "description": "Returns true where x is greater than the provided threshold value.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "threshold", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "threshold",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -396,7 +857,6 @@
       },
       "null_rule": "strict"
     },
-
     {
       "name": "equal",
       "since": "0.1",
@@ -404,8 +864,18 @@
       "summary": "Elementwise equality comparison.",
       "description": "Returns true where x and y are equal.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "y", "kinds": ["comparable"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -424,8 +894,18 @@
       "summary": "Elementwise inequality comparison.",
       "description": "Returns true where x and y are not equal.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "y", "kinds": ["comparable"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -443,8 +923,18 @@
       "summary": "Elementwise less-than comparison.",
       "description": "Returns true where x < y.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "y", "kinds": ["comparable"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -462,8 +952,18 @@
       "summary": "Elementwise less-than-or-equal comparison.",
       "description": "Returns true where x <= y.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "y", "kinds": ["comparable"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -481,8 +981,18 @@
       "summary": "Elementwise greater-than comparison.",
       "description": "Returns true where x > y.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "y", "kinds": ["comparable"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -500,8 +1010,18 @@
       "summary": "Elementwise greater-than-or-equal comparison.",
       "description": "Returns true where x >= y.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "y", "kinds": ["comparable"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -512,7 +1032,6 @@
         "The validator must require x and y to be mutually orderable or coercible under the active typing rules."
       ]
     },
-
     {
       "name": "and",
       "since": "0.1",
@@ -520,8 +1039,18 @@
       "summary": "Elementwise boolean conjunction.",
       "description": "Returns x AND y elementwise using three-valued logic.",
       "arguments": [
-        { "name": "x", "kinds": ["boolean"] },
-        { "name": "y", "kinds": ["boolean"] }
+        {
+          "name": "x",
+          "kinds": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "boolean"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -536,8 +1065,18 @@
       "summary": "Elementwise boolean disjunction.",
       "description": "Returns x OR y elementwise using three-valued logic.",
       "arguments": [
-        { "name": "x", "kinds": ["boolean"] },
-        { "name": "y", "kinds": ["boolean"] }
+        {
+          "name": "x",
+          "kinds": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "boolean"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -552,8 +1091,18 @@
       "summary": "Elementwise boolean exclusive-or.",
       "description": "Returns x XOR y elementwise.",
       "arguments": [
-        { "name": "x", "kinds": ["boolean"] },
-        { "name": "y", "kinds": ["boolean"] }
+        {
+          "name": "x",
+          "kinds": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "boolean"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -571,7 +1120,12 @@
       "summary": "Elementwise boolean negation.",
       "description": "Returns NOT x elementwise.",
       "arguments": [
-        { "name": "x", "kinds": ["boolean"] }
+        {
+          "name": "x",
+          "kinds": [
+            "boolean"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -579,7 +1133,6 @@
       },
       "null_rule": "strict"
     },
-
     {
       "name": "if",
       "since": "0.1",
@@ -587,9 +1140,24 @@
       "summary": "Elementwise conditional selection.",
       "description": "Returns then_value where condition is true, else else_value.",
       "arguments": [
-        { "name": "condition", "kinds": ["boolean"] },
-        { "name": "then_value", "kinds": ["any"] },
-        { "name": "else_value", "kinds": ["any"] }
+        {
+          "name": "condition",
+          "kinds": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "then_value",
+          "kinds": [
+            "any"
+          ]
+        },
+        {
+          "name": "else_value",
+          "kinds": [
+            "any"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "common_supertype(args)",
@@ -598,7 +1166,8 @@
       "null_rule": "if_condition",
       "notes": [
         "Branches are evaluated lazily: only the selected branch is evaluated.",
-        "The validator must require then_value and else_value to have compatible types and measure levels."
+        "The validator must require then_value and else_value to have compatible types and measure levels.",
+        "A null condition yields null. SQL's IF and CASE WHEN take the else branch there; a converter wraps the condition in coalesce(condition, false)."
       ]
     },
     {
@@ -608,8 +1177,19 @@
       "summary": "Return the first non-null argument.",
       "description": "Evaluates arguments left to right and returns the first non-null value.",
       "arguments": [
-        { "name": "x1", "kinds": ["any"] },
-        { "name": "x2", "kinds": ["any"], "variadic": true }
+        {
+          "name": "x1",
+          "kinds": [
+            "any"
+          ]
+        },
+        {
+          "name": "x2",
+          "kinds": [
+            "any"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "common_supertype(args)",
@@ -624,7 +1204,12 @@
       "summary": "Test whether the input is null.",
       "description": "Returns true where x is missing/null.",
       "arguments": [
-        { "name": "x", "kinds": ["any"] }
+        {
+          "name": "x",
+          "kinds": [
+            "any"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -639,7 +1224,12 @@
       "summary": "Alias for is_missing.",
       "description": "Returns true where x is missing/null. This is an alias for is_missing.",
       "arguments": [
-        { "name": "x", "kinds": ["any"] }
+        {
+          "name": "x",
+          "kinds": [
+            "any"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -654,7 +1244,12 @@
       "summary": "Test whether the input is not null.",
       "description": "Returns true where x is not missing/null.",
       "arguments": [
-        { "name": "x", "kinds": ["any"] }
+        {
+          "name": "x",
+          "kinds": [
+            "any"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -662,20 +1257,26 @@
       },
       "null_rule": "is_not_missing"
     },
-
     {
       "name": "map_values",
       "since": "0.1",
       "category": "mapping",
       "summary": "Map input values through explicit key-value pairs.",
-      "description": "If x is missing, returns map_missing_to when provided, else null. Otherwise returns the mapped value for the first matching from/to pair. If no mapping matches, returns default_value when provided, else null.",
+      "description": "If x is missing, returns null. Otherwise returns the value of the first from/to pair whose from equals x. The arguments after x are the pairs, from then to; an odd number of them leaves a last one, default_value, returned when no pair matches. Without it an unmatched x yields null.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "pairs", "kinds": ["any"], "variadic": true }
-      ],
-      "optional_parameters": [
-        { "name": "default_value", "kinds": ["any"] },
-        { "name": "map_missing_to", "kinds": ["any"] }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "pairs",
+          "kinds": [
+            "any"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "same_as_non_null_result_values(args)",
@@ -683,15 +1284,13 @@
       },
       "null_rule": "strict",
       "notes": [
-        "pairs are interpreted as from/to pairs.",
-        "The validator must require an even number of pair elements.",
+        "pairs are interpreted as from/to pairs, optionally followed by one default_value.",
         "The validator must type-check pair elements as alternating key/value entries.",
-        "The result type is inferred from mapped values plus optional result-side defaults, not from x or key-side pair entries.",
-        "If x is missing and map_missing_to is present, map_missing_to is returned.",
-        "If x is non-missing and no pair matches, default_value is returned when present."
+        "The result type is inferred from mapped values and default_value, not from x or key-side pair entries.",
+        "A missing x is mapped by wrapping the call, coalesce(map_values(...), v) or if(is_missing(x), v, map_values(...)).",
+        "Apply passes arguments by position only, so the parameter is positional."
       ]
     },
-
     {
       "name": "min",
       "since": "0.1",
@@ -699,14 +1298,27 @@
       "summary": "Elementwise minimum of two numeric arguments.",
       "description": "Returns the elementwise minimum of x and y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "A null argument yields null."
+      ]
     },
     {
       "name": "max",
@@ -715,14 +1327,27 @@
       "summary": "Elementwise maximum of two numeric arguments.",
       "description": "Returns the elementwise maximum of x and y.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "y", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(a,b)",
         "measure_level_rule": "continuous"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "A null argument yields null."
+      ]
     },
     {
       "name": "clip",
@@ -731,9 +1356,24 @@
       "summary": "Clamp values to [lo, hi].",
       "description": "Returns x clamped elementwise to the inclusive interval [lo, hi].",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "lo", "kinds": ["numeric"] },
-        { "name": "hi", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "lo",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "hi",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "numeric_promotion(args)",
@@ -744,7 +1384,6 @@
         "This function has the same scalar semantics as the core Clip operator, but is used inside expressions."
       ]
     },
-
     {
       "name": "concat",
       "since": "0.1",
@@ -752,8 +1391,18 @@
       "summary": "Elementwise string concatenation.",
       "description": "Returns the elementwise concatenation of x and y.",
       "arguments": [
-        { "name": "x", "kinds": ["string"] },
-        { "name": "y", "kinds": ["string"] }
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "string"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "string",
@@ -768,7 +1417,12 @@
       "summary": "Elementwise string length.",
       "description": "Returns the elementwise length of x.",
       "arguments": [
-        { "name": "x", "kinds": ["string"] }
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "int64",
@@ -786,13 +1440,21 @@
       "summary": "Elementwise lowercase conversion.",
       "description": "Returns x converted to lowercase elementwise.",
       "arguments": [
-        { "name": "x", "kinds": ["string"] }
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "string",
         "measure_level_rule": "same_as(x)"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "Full Unicode lowercase mapping, as Python's str.lower() and Java's toLowerCase() give it: one code point can map to several (U+0130 to U+0069 U+0307), and capital sigma (U+03A3) maps to final sigma (U+03C2) at the end of a word -- preceded by a cased letter and not followed by one, case-ignorable characters skipped -- and to small sigma (U+03C3) elsewhere."
+      ]
     },
     {
       "name": "upper",
@@ -801,28 +1463,44 @@
       "summary": "Elementwise uppercase conversion.",
       "description": "Returns x converted to uppercase elementwise.",
       "arguments": [
-        { "name": "x", "kinds": ["string"] }
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "string",
         "measure_level_rule": "same_as(x)"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "Full Unicode uppercase mapping, as Python's str.upper() and Java's toUpperCase() give it: one code point can map to several (U+00DF to 'SS')."
+      ]
     },
     {
       "name": "trim",
       "since": "0.1",
       "category": "string",
       "summary": "Elementwise string trim.",
-      "description": "Returns x with leading and trailing whitespace removed elementwise.",
+      "description": "Returns x with leading and trailing space characters (U+0020) removed elementwise, as SQL TRIM does.",
       "arguments": [
-        { "name": "x", "kinds": ["string"] }
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "string",
         "measure_level_rule": "same_as(x)"
       },
-      "null_rule": "strict"
+      "null_rule": "strict",
+      "notes": [
+        "Other whitespace characters, tab and newline among them, are kept; the omle.text Trim operator removes those."
+      ]
     },
     {
       "name": "substring",
@@ -831,9 +1509,24 @@
       "summary": "Elementwise substring extraction.",
       "description": "Returns a substring of x using integer start and length arguments.",
       "arguments": [
-        { "name": "x", "kinds": ["string"] },
-        { "name": "start", "kinds": ["integer"] },
-        { "name": "length", "kinds": ["integer"] }
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "start",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "length",
+          "kinds": [
+            "integer"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "string",
@@ -843,11 +1536,47 @@
       "notes": [
         "start is 0-based and measured in Unicode code points.",
         "length is measured in Unicode code points.",
-        "If start + length exceeds the string length, the result is truncated silently.",
-        "Negative start or length yields null."
+        "If start + length exceeds the string length, the result is truncated silently; a start at or past the end yields the empty string.",
+        "Negative start or length yields null.",
+        "SQL's SUBSTRING is 1-based and counts a negative position from the end; a converter translates it."
       ]
     },
-
+    {
+      "name": "replace",
+      "since": "0.2",
+      "category": "string",
+      "summary": "Elementwise replacement of every occurrence of a substring.",
+      "description": "Returns x with every non-overlapping occurrence of search, scanned left to right, replaced by replacement.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "search",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "replacement",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Matching is exact and case-sensitive.",
+        "An empty search returns x unchanged."
+      ]
+    },
     {
       "name": "in",
       "since": "0.1",
@@ -855,9 +1584,25 @@
       "summary": "Test whether a value is in a provided set.",
       "description": "Returns true where x matches any provided set member.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "s1", "kinds": ["comparable"] },
-        { "name": "s2", "kinds": ["comparable"], "variadic": true }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "s1",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "s2",
+          "kinds": [
+            "comparable"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -876,9 +1621,25 @@
       "summary": "Test whether a value is not in a provided set.",
       "description": "Returns true where x matches none of the provided set members.",
       "arguments": [
-        { "name": "x", "kinds": ["comparable"] },
-        { "name": "s1", "kinds": ["comparable"] },
-        { "name": "s2", "kinds": ["comparable"], "variadic": true }
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "s1",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "s2",
+          "kinds": [
+            "comparable"
+          ],
+          "variadic": true
+        }
       ],
       "returns": {
         "type_rule": "boolean",
@@ -890,7 +1651,6 @@
         "Duplicate set members are allowed but have no additional semantic effect."
       ]
     },
-
     {
       "name": "dateDaysSinceYear",
       "since": "0.1",
@@ -898,8 +1658,18 @@
       "summary": "Return the signed day offset from January 1 of a reference year.",
       "description": "Returns the elementwise number of calendar days between x and the start of the given reference year.",
       "arguments": [
-        { "name": "x", "kinds": ["date"] },
-        { "name": "year", "kinds": ["integer"] }
+        {
+          "name": "x",
+          "kinds": [
+            "date"
+          ]
+        },
+        {
+          "name": "year",
+          "kinds": [
+            "integer"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "int64",
@@ -907,9 +1677,10 @@
       },
       "null_rule": "strict",
       "notes": [
-        "v0.1 restricts x to DATE inputs.",
+        "This version restricts x to DATE inputs.",
         "The reference point is the civil date year-01-01.",
-        "The result is signed and may be negative."
+        "The result is signed and may be negative.",
+        "x is in days since the Unix epoch; the calendar is the proleptic Gregorian one."
       ]
     },
     {
@@ -919,8 +1690,18 @@
       "summary": "Return the signed second offset from January 1 of a reference year.",
       "description": "Returns the elementwise number of elapsed seconds between x and the start of the given reference year.",
       "arguments": [
-        { "name": "x", "kinds": ["timestamp"] },
-        { "name": "year", "kinds": ["integer"] }
+        {
+          "name": "x",
+          "kinds": [
+            "timestamp"
+          ]
+        },
+        {
+          "name": "year",
+          "kinds": [
+            "integer"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "int64",
@@ -928,9 +1709,10 @@
       },
       "null_rule": "strict",
       "notes": [
-        "v0.1 restricts x to TIMESTAMP inputs.",
+        "This version restricts x to TIMESTAMP inputs.",
         "The reference point is year-01-01T00:00:00.",
-        "The result is signed and may be negative."
+        "The result is signed and may be negative.",
+        "x is in milliseconds since the Unix epoch; the result is (x - ms(year-01-01T00:00:00)) / 1000, fractional when x has a sub-second part."
       ]
     },
     {
@@ -940,7 +1722,12 @@
       "summary": "Return the second offset from midnight.",
       "description": "Returns the elementwise number of elapsed seconds since 00:00:00.",
       "arguments": [
-        { "name": "x", "kinds": ["time"] }
+        {
+          "name": "x",
+          "kinds": [
+            "time"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "int64",
@@ -948,11 +1735,11 @@
       },
       "null_rule": "strict",
       "notes": [
-        "v0.1 restricts x to TIME inputs.",
-        "The result is in the range supported by the TIME value domain."
+        "This version restricts x to TIME inputs.",
+        "The result is in the range supported by the TIME value domain.",
+        "x is already in seconds since midnight, so the result is x."
       ]
     },
-
     {
       "name": "erf",
       "since": "0.1",
@@ -960,7 +1747,12 @@
       "summary": "Elementwise error function.",
       "description": "Returns the elementwise Gauss error function of x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
@@ -975,7 +1767,12 @@
       "summary": "Elementwise standard normal probability density.",
       "description": "Returns the elementwise probability density of the standard normal distribution at x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
@@ -990,7 +1787,12 @@
       "summary": "Elementwise standard normal cumulative probability.",
       "description": "Returns the elementwise cumulative probability of the standard normal distribution at x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(x)",
@@ -1008,7 +1810,12 @@
       "summary": "Elementwise standard normal inverse cumulative probability.",
       "description": "Returns the elementwise inverse cumulative probability of the standard normal distribution for p.",
       "arguments": [
-        { "name": "p", "kinds": ["numeric"] }
+        {
+          "name": "p",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(p)",
@@ -1016,7 +1823,7 @@
       },
       "null_rule": "strict",
       "notes": [
-        "p must be in the open interval (0,1)."
+        "p must be in the open interval (0,1); p = 0 yields -infinity, p = 1 +infinity, and p outside [0, 1] null."
       ]
     },
     {
@@ -1026,9 +1833,24 @@
       "summary": "Elementwise normal probability density.",
       "description": "Returns the elementwise probability density of the normal distribution with mean and standard deviation at x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "mean", "kinds": ["numeric"] },
-        { "name": "stddev", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "mean",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "stddev",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(args)",
@@ -1036,7 +1858,7 @@
       },
       "null_rule": "strict",
       "notes": [
-        "stddev must be greater than 0."
+        "stddev must be greater than 0; otherwise the result is null."
       ]
     },
     {
@@ -1046,9 +1868,24 @@
       "summary": "Elementwise normal cumulative probability.",
       "description": "Returns the elementwise cumulative probability of the normal distribution with mean and standard deviation at x.",
       "arguments": [
-        { "name": "x", "kinds": ["numeric"] },
-        { "name": "mean", "kinds": ["numeric"] },
-        { "name": "stddev", "kinds": ["numeric"] }
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "mean",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "stddev",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(args)",
@@ -1056,7 +1893,7 @@
       },
       "null_rule": "strict",
       "notes": [
-        "stddev must be greater than 0.",
+        "stddev must be greater than 0; otherwise the result is null.",
         "The result is in the interval [0,1]."
       ]
     },
@@ -1067,9 +1904,24 @@
       "summary": "Elementwise normal inverse cumulative probability.",
       "description": "Returns the elementwise inverse cumulative probability of the normal distribution with mean and standard deviation for p.",
       "arguments": [
-        { "name": "p", "kinds": ["numeric"] },
-        { "name": "mean", "kinds": ["numeric"] },
-        { "name": "stddev", "kinds": ["numeric"] }
+        {
+          "name": "p",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "mean",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "stddev",
+          "kinds": [
+            "numeric"
+          ]
+        }
       ],
       "returns": {
         "type_rule": "float_if_numeric(args)",
@@ -1077,8 +1929,8 @@
       },
       "null_rule": "strict",
       "notes": [
-        "p must be in the open interval (0,1).",
-        "stddev must be greater than 0."
+        "p must be in the open interval (0,1); p = 0 and p = 1 yield -infinity and +infinity, and p outside [0, 1] null.",
+        "stddev must be greater than 0; otherwise the result is null."
       ]
     }
   ]

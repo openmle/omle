@@ -1,6 +1,6 @@
 # Composite Node Scoping Rules
 
-This document defines the precise semantic rules for how names are visible, resolved, extended, and published at `CompositeNode` boundaries in OMLE v0.1.
+This document defines the precise semantic rules for how names are visible, resolved, extended, and published at `CompositeNode` boundaries, for the format version stated in the header of [`omle.proto`](../protobuf/omle.proto).
 
 ## Overview
 
@@ -345,13 +345,13 @@ Here the internal nodes use short generic names (`scaled`, `encoded`) while the 
 
 ## Future Extensions
 
-OMLE v0.1 composites are always defined inline at their use site. A future version may introduce the following backward-compatible extensions:
+In this version, composites are always defined inline at their use site. A future version may introduce the following backward-compatible extensions:
 
 - **Reusable composite definitions.** A top-level `composite_definitions` field containing named, reusable composite bodies, referenced by name from multiple call sites. Input and output aliases become essential here because the same internal body needs to work with different external names at different call sites.
 
 - **Composite definition library.** A registry of community-defined composite patterns (e.g., standard preprocessing pipelines, common feature engineering blocks) that converters can reference rather than inline.
 
-In v0.1, these features are not present. Composites are inline, and name matching is direct by default with aliases available for renaming when needed.
+These features are not present yet. Composites are inline, and name matching is direct by default with aliases available for renaming when needed.
 
 ## Summary of Rules
 

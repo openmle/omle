@@ -14,14 +14,14 @@ def valid_model_file(tmp_path):
     import omle
     model = omle.OMLEModel(
         metadata=omle.ModelMetadata(
-            format_version="0.1.0",
+            format_version="0.2.0",
             name="iris_clf",
             producer="test",
             source_frameworks=[omle.SourceFramework(name="scikit-learn", version="1.4.0")],
             doc_string="Iris classification model",
         ),
-        operator_imports=[omle.NamespaceImport(namespace="omle.ml", version="0.1")],
-        function_imports=[omle.NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[omle.NamespaceImport(namespace="omle.ml", version="0.2")],
+        function_imports=[omle.NamespaceImport(namespace="omle.functions", version="0.2")],
         inputs=[omle.InputSpec(
             name="X",
             type=omle.TensorType(dtype=omle.DataType.FLOAT32, shape=[-1, 4]),

@@ -124,8 +124,9 @@ class CSRMatrix:
     def from_dict(cls, d: dict) -> "CSRMatrix":
         raw = d.get("raw_data")
         return cls(
-            indices=_unwrap(d, "indices"),
-            indptr=_unwrap(d, "indptr"),
+            # int64 in the proto: its JSON form writes them as strings.
+            indices=ints_from_dict(_unwrap(d, "indices")),
+            indptr=ints_from_dict(_unwrap(d, "indptr")),
             raw_data=base64.b64decode(raw) if raw is not None else None,
             float32_data=_unwrap(d, "float32_data"),
             float64_data=_unwrap(d, "float64_data"),

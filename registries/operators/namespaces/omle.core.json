@@ -1,7 +1,7 @@
 {
   "name": "omle.core",
-  "version": "0.1",
-  "description": "Core graph operators for OMLE v0.1.",
+  "version": "0.2",
+  "description": "Core graph operators for OMLE.",
   "operators": [
     {
       "name": "Identity",
@@ -318,6 +318,7 @@
         "The expression must resolve only names visible in the node input namespace.",
         "Rank-1 inputs are interpreted as [N] columns.",
         "Rank-2 inputs are interpreted as [N, F] matrices whose trailing dimension contains logical columns.",
+        "When the first input is a [N, F] matrix with F > 1, the expression is evaluated once per column, that input standing for the column, and the result is [N, F].",
         "Tensor inputs may be referenced by name, but the expression must have a statically inferable output shape.",
         "The expression result must preserve the leading batch dimension N.",
         "The expression result must be a [N] column or a tensor whose first dimension is N.",
@@ -849,7 +850,10 @@
         }
       ],
       "attributes": [],
-      "validation_rules": [],
+      "validation_rules": [
+        "All inputs must have the same shape.",
+        "Each element of the output is the median of the inputs' elements at that position: the middle value for an odd number of inputs, the mean of the two middle values for an even number."
+      ],
       "converter_notes": [
         "Equivalent source operators: element-wise median aggregation across model outputs or numeric tensors.",
         "Coverage notes: Median computes the unweighted element-wise median across aligned numeric inputs and promotes output to a floating dtype.",
@@ -882,7 +886,9 @@
         }
       ],
       "attributes": [],
-      "validation_rules": [],
+      "validation_rules": [
+        "Each input is one voter's label column [N]; the output is the label most of them give, a tie going to the smallest label (np.argmax over np.bincount, as scikit-learn's hard VotingClassifier)."
+      ],
       "converter_notes": [
         "Equivalent source operators: sklearn VotingClassifier with voting='hard'; PMML MiningModel segmentation with majority-vote-style classification; generic hard-voting ensembles.",
         "Coverage notes: MajorityVote is prediction-only. It selects the class receiving the largest number of votes and does not produce probability outputs.",
@@ -921,7 +927,10 @@
           "required": true
         }
       ],
-      "validation_rules": [],
+      "validation_rules": [
+        "weights holds one weight per input.",
+        "The output is the label with the largest total weight, a tie going to the smallest label (as scikit-learn's hard VotingClassifier with weights)."
+      ],
       "converter_notes": [
         "Equivalent source operators: sklearn VotingClassifier with voting='hard' and weights; generic weighted hard-voting ensembles.",
         "Coverage notes: WeightedMajorityVote is prediction-only. It sums estimator weights by predicted class and selects the class with the largest total weight. Weighted vote totals are not probability estimates.",

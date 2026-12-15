@@ -113,7 +113,7 @@ def test_function_registry_resolve_unknown():
 
 def _base_model(**kwargs) -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.1.0", name="test"),
+        metadata=ModelMetadata(format_version="0.2.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=kwargs.pop("outputs", [OutputSpec(name="X", role=OutputRole.PREDICTION)]),
         **kwargs,
@@ -140,7 +140,7 @@ def test_undeclared_operator_namespace():
 
 def test_declared_operator_namespace_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="n1", domain="omle.core", op="Identity",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")])],
@@ -154,7 +154,7 @@ def test_declared_operator_namespace_passes():
 
 def test_unknown_operator_in_known_namespace():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="n1", domain="omle.core", op="Nonexistent",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")])],
@@ -182,7 +182,7 @@ def test_vendor_namespace_skipped():
 
 def test_cast_missing_required_attribute():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="n1", domain="omle.core", op="Cast",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -196,7 +196,7 @@ def test_cast_missing_required_attribute():
 
 def test_cast_with_required_attribute_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="n1", domain="omle.core", op="Cast",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -211,7 +211,7 @@ def test_cast_with_required_attribute_passes():
 
 def test_normalizer_invalid_norm_enum():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="n1", domain="omle.feature", op="Normalizer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -226,7 +226,7 @@ def test_normalizer_invalid_norm_enum():
 def test_normalizer_valid_norm_enum():
     for norm in ("l1", "l2", "max"):
         model = _base_model(
-            operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+            operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
             nodes=[Node(name="n1", domain="omle.feature", op="Normalizer",
                         inputs=[NodeInput(name="X")],
                         outputs=[NodeOutput(name="y")],
@@ -241,7 +241,7 @@ def test_normalizer_valid_norm_enum():
 
 def test_ml_linear_missing_body():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
         nodes=[Node(name="clf", domain="omle.ml", op="Linear",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")])],
@@ -254,7 +254,7 @@ def test_ml_linear_missing_body():
 
 def test_ml_linear_with_body_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
         nodes=[Node(name="clf", domain="omle.ml", op="Linear",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -267,7 +267,7 @@ def test_ml_linear_with_body_passes():
 
 def test_ml_tree_ensemble_missing_body():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
         nodes=[Node(name="te", domain="omle.ml", op="TreeEnsemble",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")])],
@@ -282,7 +282,7 @@ def test_ml_tree_ensemble_missing_body():
 
 def test_split_output_count_mismatch():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="s1", domain="omle.core", op="Split",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="a"), NodeOutput(name="b")],
@@ -296,7 +296,7 @@ def test_split_output_count_mismatch():
 
 def test_split_negative_section():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="s1", domain="omle.core", op="Split",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="a"), NodeOutput(name="b")],
@@ -310,7 +310,7 @@ def test_split_negative_section():
 
 def test_split_valid():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         nodes=[Node(name="s1", domain="omle.core", op="Split",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="a"), NodeOutput(name="b"), NodeOutput(name="c")],
@@ -325,7 +325,7 @@ def test_split_valid():
 
 def test_impute_no_fill():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -339,7 +339,7 @@ def test_impute_no_fill():
 
 def test_impute_both_fills():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -356,7 +356,7 @@ def test_impute_both_fills():
 
 def test_impute_fill_value_only():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -369,7 +369,7 @@ def test_impute_fill_value_only():
 
 def test_impute_fill_tensor_only():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -410,7 +410,7 @@ def _ohe_attrs(cats: list[str], id_prefix: str):
 def test_ohe_shape_mismatch():
     entries, attrs = _ohe_attrs(["a", "b", "c"], "ohe")
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="ohe", domain="omle.feature", op="OneHotEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(
@@ -429,7 +429,7 @@ def test_ohe_shape_mismatch():
 def test_ohe_shape_matches():
     entries, attrs = _ohe_attrs(["a", "b", "c"], "ohe")
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="ohe", domain="omle.feature", op="OneHotEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(
@@ -448,7 +448,7 @@ def test_ohe_shape_matches():
 
 def test_binarize_missing_threshold():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="bin", domain="omle.feature", op="Binarizer",
                     inputs=[NodeInput(name="x0")],
                     outputs=[NodeOutput(name="y0")],
@@ -462,7 +462,7 @@ def test_binarize_missing_threshold():
 
 def test_binarize_with_threshold_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="bin", domain="omle.feature", op="Binarizer",
                     inputs=[NodeInput(name="x0")],
                     outputs=[NodeOutput(name="y0")],
@@ -480,7 +480,7 @@ def test_binarize_with_threshold_passes():
 
 def test_bucketize_missing_boundaries():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="bkt", domain="omle.feature", op="Bucketizer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -510,7 +510,7 @@ def test_bucketize_with_boundaries_passes():
         ),
     )
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="bkt", domain="omle.feature", op="Bucketizer",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -529,7 +529,7 @@ def test_bucketize_with_boundaries_passes():
 
 def test_label_encode_missing_labels():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="le", domain="omle.feature", op="LabelEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -560,7 +560,7 @@ def test_label_encode_with_labels_passes():
         ),
     )
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="le", domain="omle.feature", op="LabelEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -579,7 +579,7 @@ def test_label_encode_with_labels_passes():
 
 def test_norm_discrete_missing_value():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="nd", domain="omle.feature", op="NormDiscrete",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -593,7 +593,7 @@ def test_norm_discrete_missing_value():
 
 def test_norm_discrete_with_value_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="nd", domain="omle.feature", op="NormDiscrete",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -608,7 +608,7 @@ def test_norm_discrete_with_value_passes():
 
 def test_map_values_missing_required_attrs():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="mv", domain="omle.feature", op="MapValues",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -621,7 +621,7 @@ def test_map_values_missing_required_attrs():
 
 def test_map_values_with_required_attrs_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="mv", domain="omle.feature", op="MapValues",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -640,7 +640,7 @@ def test_map_values_with_required_attrs_passes():
 
 def test_ordinal_encoder_with_encoded_values_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="oe", domain="omle.feature", op="OrdinalEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -658,7 +658,7 @@ def test_ordinal_encoder_with_encoded_values_passes():
 
 def test_ordinal_encoder_without_encoded_values_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="oe", domain="omle.feature", op="OrdinalEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -676,7 +676,7 @@ def test_ordinal_encoder_without_encoded_values_passes():
 
 def test_target_encoder_with_required_attrs_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="te", domain="omle.feature", op="TargetEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -695,7 +695,7 @@ def test_target_encoder_with_required_attrs_passes():
 
 def test_target_encoder_missing_required_attrs_fails():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
         nodes=[Node(name="te", domain="omle.feature", op="TargetEncoder",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -725,8 +725,8 @@ def _expr_node(fn_name: str, n_args: int) -> Node:
 
 def test_unknown_function_with_import():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         nodes=[_expr_node("totally_unknown_fn", 1)],
         outputs=[OutputSpec(name="y")],
     )
@@ -737,8 +737,8 @@ def test_unknown_function_with_import():
 
 def test_known_function_correct_args():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         nodes=[_expr_node("log", 1)],
         outputs=[OutputSpec(name="y")],
     )
@@ -748,8 +748,8 @@ def test_known_function_correct_args():
 
 def test_function_too_few_args():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         nodes=[_expr_node("add", 1)],   # add requires 2 args
         outputs=[OutputSpec(name="y")],
     )
@@ -760,8 +760,8 @@ def test_function_too_few_args():
 
 def test_function_too_many_args():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         nodes=[_expr_node("log", 3)],   # log requires exactly 1 arg
         outputs=[OutputSpec(name="y")],
     )
@@ -773,8 +773,8 @@ def test_function_too_many_args():
 def test_variadic_function_many_args():
     """coalesce is variadic — any count >= 1 should be valid."""
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         nodes=[_expr_node("coalesce", 5)],
         outputs=[OutputSpec(name="y")],
     )
@@ -785,7 +785,7 @@ def test_variadic_function_many_args():
 def test_function_no_import_skips_check():
     """Without function_imports, unrecognised function names are allowed."""
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
         # no function_imports
         nodes=[_expr_node("my_custom_func", 2)],
         outputs=[OutputSpec(name="y")],
@@ -813,22 +813,33 @@ def _map_values_node(n_pair_elements: int) -> Node:
     )
 
 
-def test_map_values_odd_pairs():
+def test_map_values_needs_a_pair():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
-        nodes=[_map_values_node(3)],   # x + 3 pair elements = odd
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
+        nodes=[_map_values_node(1)],   # x and a default, no pair
         outputs=[OutputSpec(name="y")],
     )
     result = validate(model)
     assert not result.is_valid
-    assert any("map_values" in e.message and "even" in e.message for e in result.errors)
+    assert any("map_values" in e.message and "pair" in e.message for e in result.errors)
+
+
+def test_map_values_pairs_then_a_default():
+    model = _base_model(
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
+        nodes=[_map_values_node(3)],   # x, one pair, a default
+        outputs=[OutputSpec(name="y")],
+    )
+    result = validate(model)
+    assert result.is_valid, str(result)
 
 
 def test_map_values_even_pairs():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.core", version="0.1")],
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         nodes=[_map_values_node(4)],   # x + 4 pair elements = even
         outputs=[OutputSpec(name="y")],
     )
@@ -840,7 +851,7 @@ def test_map_values_even_pairs():
 
 def test_function_body_unknown_call():
     model = _base_model(
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         functions=[
             DefineFunction(
                 name="my_fn",
@@ -859,7 +870,7 @@ def test_function_body_unknown_call():
 
 def test_function_body_valid_call():
     model = _base_model(
-        function_imports=[NamespaceImport(namespace="omle.functions", version="0.1")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
         functions=[
             DefineFunction(
                 name="my_log",

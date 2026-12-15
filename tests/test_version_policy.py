@@ -43,7 +43,7 @@ def test_format_version_is_wellformed():
 
 
 def test_metadata_default_comes_from_the_constant():
-    # Not merely equal to "0.1.0": equal to whatever the constant now says, so
+    # Not merely equal to "0.2.0": equal to whatever the constant now says, so
     # bumping the constant cannot leave the dataclass default behind.
     assert omle.ModelMetadata().format_version == FORMAT_VERSION
     assert omle.ModelMetadata.from_dict({}).format_version == FORMAT_VERSION
@@ -80,7 +80,7 @@ def test_schema_version_bump_is_deliberate():
     literal — failing here means either a genuine schema change, in which case
     update this line and the sibling constants it guards, or an accident.
     """
-    assert FORMAT_VERSION == "0.1.0"
+    assert FORMAT_VERSION == "0.2.0"
 
 
 def test_package_version_is_a_separate_axis():
@@ -135,15 +135,15 @@ def test_namespace_versions_match_the_registry_files():
 
 # ── The compatibility rule the proto documents ───────────────────────────────
 
-@pytest.mark.parametrize("version", ["0.1.0", "0.1", "0.1.9", ""])
+@pytest.mark.parametrize("version", ["0.2.0", "0.2", "0.2.9", "0.1.0", "0.0.1", ""])
 def test_supported_versions(version):
     assert is_supported_format(version)
 
 
-@pytest.mark.parametrize("version", ["0.2.0", "0.0.1", "1.0.0", "2.0.0"])
+@pytest.mark.parametrize("version", ["0.3.0", "1.0.0", "2.0.0"])
 def test_unsupported_versions(version):
-    # Pre-1.0 requires an exact MINOR match: omle.proto says 0.x MINOR bumps may
-    # still break compatibility.
+    # A newer MINOR may carry fields this library cannot see; another MAJOR is
+    # not compatible.
     assert not is_supported_format(version)
 
 
@@ -176,13 +176,14 @@ def test_unsupported_version_is_an_advisory_not_an_error():
     verification cases. A static validator cannot run those, so it says what it
     knows and leaves is_valid alone.
     """
-    assert not _fv("errors", "0.2.0")
-    assert _fv("warnings", "0.2.0"), "a newer MINOR should be flagged while pre-1.0"
+    assert not _fv("errors", "0.3.0")
+    assert _fv("warnings", "0.3.0"), "a newer MINOR should be flagged while pre-1.0"
+    assert not _fv("warnings", "0.1.0"), "an older MINOR is read with its meaning"
     assert _fv("warnings", "9.0.0"), "an unknown MAJOR should be flagged"
     # The advisory must not change validity at all. Comparing the error lists
     # for a supported and an unsupported version is the precise claim; asserting
     # is_valid would instead depend on the rest of this stub model being sound.
-    assert ([str(e) for e in omle.validate(_model("0.2.0")).errors]
+    assert ([str(e) for e in omle.validate(_model("0.3.0")).errors]
             == [str(e) for e in omle.validate(_model(FORMAT_VERSION)).errors]), (
         "the declared version must not add or remove validation errors"
     )
@@ -194,8 +195,8 @@ def test_verification_cases_silence_the_version_advisory():
         inputs=[TensorRef(id="in")],
         expected_outputs=[TensorRef(id="out")],
     )])
-    assert not _fv("warnings", "0.2.0", verification=verif)
-    assert not _fv("errors", "0.2.0", verification=verif)
+    assert not _fv("warnings", "0.3.0", verification=verif)
+    assert not _fv("errors", "0.3.0", verification=verif)
 
 
 def test_malformed_and_missing_versions_stay_errors():
@@ -217,27 +218,113 @@ def test_supported_version_is_clean():
 
 # ── The C++ runtime carries the same numbers ─────────────────────────────────
 
-def test_runtime_constants_match_the_schema_version():
-    """omle-runtime hardcodes the supported version in C++; keep it in step.
-
-    It cannot import this constant, so the copy is unavoidable — but it does not
-    have to be silent. Skipped when the sibling checkout is absent, since that
-    is the normal case for an installed package.
-    """
+def test_runtime_takes_the_version_from_the_proto():
+    """omle-runtime reads the version from omle.proto's header at build time
+    (CMake generates omle_format_version.h); it must not write one down.
+    Skipped when the sibling checkout is absent."""
     loader = REPO.parent / "omle-runtime" / "src" / "graph_loader.cpp"
     if not loader.is_file():
         pytest.skip("omle-runtime checkout not present")
-
     text = loader.read_text()
-    major = re.search(r"constexpr int kFormatMajor = (\d+);", text)
-    minor = re.search(r"constexpr int kFormatMinor = (\d+);", text)
-    assert major and minor, "kFormatMajor/kFormatMinor not found in graph_loader.cpp"
+    assert "constexpr int kFormatMajor = OMLE_FORMAT_VERSION_MAJOR;" in text
+    assert "constexpr int kFormatMinor = OMLE_FORMAT_VERSION_MINOR;" in text
+    assert not re.search(r"kFormatM(ajor|inor) = \d", text)
 
-    want = parse_format_version(FORMAT_VERSION)
-    assert want is not None
-    got = (int(major.group(1)), int(minor.group(1)))
-    assert got == want[:2], (
-        f"omle-runtime supports {got[0]}.{got[1]}.x but the schema version is "
-        f"{FORMAT_VERSION}; update kFormatMajor/kFormatMinor in "
-        "omle-runtime/src/graph_loader.cpp"
-    )
+
+def test_proto_header_states_the_format_version():
+    """omle.proto writes its version once, in its header; it must be this one."""
+    import re
+    from pathlib import Path
+    proto = Path(__file__).resolve().parents[1] / "protobuf" / "omle.proto"
+    text = proto.read_text(encoding="utf-8")
+    found = re.findall(r"^// Format version: (\S+)$", text, re.M)
+    assert found == [FORMAT_VERSION], found
+    # and nowhere else: no "v0.2"-style mentions to drift out of date
+    assert not re.search(r"\bv\d+\.\d+\b", text)
+
+
+def test_docs_and_registries_do_not_restate_the_version():
+    """Docs and registry text say "this version"; only the proto header and the
+    registries' own version fields carry numbers."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    files = [root / "README.md", root / "CONTRIBUTING.md", *root.glob("docs/**/*.md"),
+             *root.glob("registries/**/*.json")]
+    hits = [f"{p.relative_to(root)}: {m.group(0)}" for p in files
+            for m in re.finditer(r"\bv\d+\.\d+\b", p.read_text(encoding="utf-8"))]
+    assert not hits, hits
+
+
+# ── Older documents keep their meaning ───────────────────────────────────────
+
+def _gmm_0_1(cov_type, covariances, k=2):
+    from omle.ir.bodies import Clustering, GaussianMixtureClustering
+    from omle.ir.enums import CovarianceType
+
+    def tv(values, shape):
+        return omle.TensorValue(tensor=omle.Tensor(
+            type=omle.TensorType(dtype=omle.DataType.FLOAT64, shape=shape),
+            float64_data=list(values)))
+    node = omle.Node(name="gmm", domain="omle.ml", op="Clustering",
+                     clustering=Clustering(gaussian_mixture=GaussianMixtureClustering(
+                         weights=tv([0.5] * k, [k]), means=tv([0.0] * (k * 2), [k, 2]),
+                         covariances=covariances, covariance_type=getattr(CovarianceType, cov_type))))
+    return omle.OMLEModel(metadata=omle.ModelMetadata(format_version="0.1.0", name="m"), nodes=[node])
+
+
+def test_upgrade_leaves_a_current_document_alone():
+    m = _gmm_0_1("FULL", None)
+    m.metadata.format_version = FORMAT_VERSION
+    assert omle.upgrade_model(m) is m
+
+
+def test_upgrade_0_1_full_mixture_moves_the_precision_factors():
+    """0.1 files held the precision Cholesky factors in covariances."""
+    factors = omle.TensorValue(tensor_ref=TensorRef(id="prec"))
+    m = _gmm_0_1("FULL", factors)
+    up = omle.upgrade_model(m)
+    gm = up.nodes[0].clustering.gaussian_mixture
+    assert gm.precisions_cholesky == factors and gm.covariances is None
+    assert m.nodes[0].clustering.gaussian_mixture.covariances == factors, "input unchanged"
+    assert up.metadata.format_version == "0.1.0", "still declares its version"
+
+
+def test_upgrade_0_1_spherical_mixture_untiles_the_variances():
+    tiled = omle.TensorValue(tensor=omle.Tensor(
+        type=omle.TensorType(dtype=omle.DataType.FLOAT64, shape=[2, 2]),
+        float64_data=[3.0, 3.0, 5.0, 5.0]))
+    gm = omle.upgrade_model(_gmm_0_1("SPHERICAL", tiled)).nodes[0].clustering.gaussian_mixture
+    assert gm.covariances.tensor.float64_data == [3.0, 5.0]
+    assert gm.covariances.tensor.type.shape == [2]
+
+
+def test_upgrade_0_1_hashing_gets_the_0_1_hash():
+    node = omle.Node(name="h", domain="omle.text", op="HashingVectorizer",
+                     attributes=[omle.Attribute(name="num_features", i=16)])
+    m = omle.OMLEModel(metadata=omle.ModelMetadata(format_version="0.1.0", name="m"), nodes=[node])
+    attrs = {a.name: a for a in omle.upgrade_model(m).nodes[0].attributes}
+    assert (attrs["hash_function"].s, attrs["seed"].i, attrs["index_rule"].s) == (
+        "murmurhash3", 42, "non_negative_mod")
+
+
+def _hashing_model(version):
+    node = omle.Node(name="h", domain="omle.text", op="HashingVectorizer",
+                     inputs=[omle.NodeInput(name="t")], outputs=[omle.NodeOutput(name="y")],
+                     attributes=[omle.Attribute(name="num_features", i=16)])
+    return omle.OMLEModel(
+        metadata=omle.ModelMetadata(format_version=version, name="m"),
+        operator_imports=[omle.NamespaceImport(namespace="omle.text",
+                                               version=version.rsplit(".", 1)[0])],
+        inputs=[omle.InputSpec(name="t", type=omle.TensorType(dtype=omle.DataType.STRING,
+                                                              shape=[-1, -1]))],
+        outputs=[omle.OutputSpec(name="y")], nodes=[node])
+
+
+def test_a_0_1_document_validates_as_its_upgraded_form():
+    """hash_function became required in 0.2; a 0.1 model without it is valid
+    (it means the 0.1 hash), and a current one without it is not."""
+    old = omle.validate(_hashing_model("0.1.0"))
+    assert old.is_valid and not old.warnings, (old.errors, old.warnings)
+    cur = omle.validate(_hashing_model(FORMAT_VERSION))
+    assert any("hash_function" in str(e) for e in cur.errors)
