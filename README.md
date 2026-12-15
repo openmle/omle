@@ -169,16 +169,15 @@ omle view model.omle
 
 Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle-convert).
 
-| Framework | Status | Notes |
+| Framework | Coverage | Notes |
 |---|---|---|
-| scikit-learn | Available | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
-| Spark ML | Available | Every saved Spark ML model and transformer class (pipelines, `RFormula`, `SQLTransformer`, LDA, ALS, FPGrowth, LSH, …), XGBoost4J, SynapseML LightGBM |
-| statsmodels | Available | Fitted results of the linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
-| XGBoost | Available | scikit-learn wrappers, native `Booster`, JSON models |
-| LightGBM | Available | scikit-learn wrappers, native `Booster`, text models |
-| CatBoost | Available | scikit-learn wrappers, native models, CBM and JSON |
-| mlxtend | Available | Association rules (`apriori` / `fpgrowth` / `fpmax` → `association_rules`) |
-| ... | Planned | Additional frameworks and model ecosystems |
+| scikit-learn | 183 of scikit-learn 1.9's 208 classes; the rest are listed with the reason | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
+| Spark ML | All 27 of Spark 4.3's model classes and all 37 of its feature and text transformers; 6 third-party models (`xgboost.spark`, XGBoost4J, SynapseML LightGBM) | Every saved Spark ML model and transformer class (pipelines, `RFormula`, `SQLTransformer`, LDA, ALS, FPGrowth, LSH, …) |
+| statsmodels | 23 model classes | Linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
+| XGBoost | 5 scikit-learn wrappers, `Booster`, JSON | Random-forest and ranking models; categorical features |
+| LightGBM | 3 scikit-learn wrappers, `Booster`, text | Ranking models; categorical features |
+| CatBoost | 3 model classes, CBM and JSON | Categorical features: one-hot splits and CTRs, over feature combinations |
+| mlxtend | Association rules | From `apriori`, `fpgrowth` or `fpmax`, through `association_rules` |
 
 Support continues to expand as OMLE evolves toward v1.
 
