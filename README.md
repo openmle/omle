@@ -14,12 +14,12 @@ OMLE provides a compact Protocol Buffers representation for trained ML models to
 ```text
 scikit-learn ─┐                         ┌─► Python
 Spark ML ─────┤                         ├─► C/C++
-XGBoost ──────┤                         ├─► Java/Scala
-LightGBM ─────┼──► OMLE (.omle) ────────┼─► Spark
-CatBoost ─────┤                         ├─► JavaScript
-statsmodels ──┤                         │
-... ──────────┘                         ├─► REST / gRPC
-                                        └─► ...
+statsmodels ──┤                         ├─► Java / Scala
+XGBoost ──────┤                         ├─► Spark
+LightGBM ─────┼──► OMLE (.omle) ────────┼─► JavaScript
+CatBoost ─────┤                         ├─► REST / gRPC
+mlxtend ──────┤                         ├─► Model Viewer / Inference Playback
+... ──────────┘                         └─► ...
 ```
 
 ## Why OMLE?
@@ -173,12 +173,11 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 |---|---|---|
 | scikit-learn | Available | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
 | Spark ML | Available | Every saved Spark ML model and transformer class (pipelines, `RFormula`, `SQLTransformer`, LDA, ALS, FPGrowth, LSH, …), XGBoost4J, SynapseML LightGBM |
+| statsmodels | Available | Fitted results of the linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
 | XGBoost | Available | scikit-learn wrappers, native `Booster`, JSON models |
 | LightGBM | Available | scikit-learn wrappers, native `Booster`, text models |
 | CatBoost | Available | scikit-learn wrappers, native models, CBM and JSON |
-| statsmodels | Available | Fitted results of the linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
 | mlxtend | Available | Association rules (`apriori` / `fpgrowth` / `fpmax` → `association_rules`) |
-| PMML | Planned | Interoperability and compatibility use cases |
 | ... | Planned | Additional frameworks and model ecosystems |
 
 Support continues to expand as OMLE evolves toward v1.
