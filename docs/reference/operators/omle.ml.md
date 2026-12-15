@@ -168,6 +168,8 @@ _(none)_
 - The SVM body feature layout is resolved against the flattened slot sequence formed by concatenating all inputs in order.
 - Probability output is meaningful only for classification task types.
 - If probability output is exposed, the structured body must contain the fitted probability-related parameters required by inference.
+- A kernel SVM over K > 2 classes (n_support with K entries) is one-vs-one, as libsvm computes it: the label is the vote of the K(K-1)/2 pairwise decisions (d > 0 votes for the first class of the pair), a tie going to the smaller class; with Platt parameters the probability output is the pairwise-coupled probabilities (Wu, Lin and Weng), which the label need not agree with, and without them the second output is scikit-learn's one-vs-rest decision function (the votes, d >= 0 for the first class, plus s / (3 (|s| + 1)) for each class's summed confidence s).
+- A binary classifier without Platt parameters predicts class 1 when its decision value d >= 0, and its second output is d itself, one column.
 
 ### Converter Notes
 
@@ -365,21 +367,24 @@ k-nearest or radius-neighbors classifier or regressor.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `train_features` | tensor_like | yes |  |  |
-| `train_targets` | tensor_like | yes |  |  |
-| `task_type` | string | yes |  | `regression`, `binary_classification`, `multiclass_classification` |
-| `neighbor_mode` | string | no | k_neighbors | `k_neighbors`, `radius` |
-| `n_neighbors` | int | no |  |  |
-| `radius` | float | no |  |  |
-| `metric` | string | no | minkowski | `euclidean`, `manhattan`, `minkowski`, `chebyshev`, `mahalanobis`, `seuclidean`, `cosine`, `haversine`, `precomputed` |
-| `metric_param_names` | strings | no |  |  |
-| `metric_param_values` | tensor_like | no |  |  |
-| `weights` | string | no | uniform | `uniform`, `distance` |
-| `empty_neighbor_policy` | string | no | error | `error`, `default_value` |
-| `default_target` | tensor_like | no |  |  |
-| `outlier_label` | tensor_like | no |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `train_features` | tensor_like | yes |  |  |  |
+| `train_targets` | tensor_like | yes |  |  |  |
+| `task_type` | string | yes |  | `regression`, `binary_classification`, `multiclass_classification` |  |
+| `neighbor_mode` | string | no | k_neighbors | `k_neighbors`, `radius` |  |
+| `n_neighbors` | int | no |  |  |  |
+| `radius` | float | no |  |  |  |
+| `metric` | string | no | minkowski | `euclidean`, `manhattan`, `minkowski`, `chebyshev`, `mahalanobis`, `seuclidean`, `cosine`, `haversine`, `precomputed` |  |
+| `metric_param_names` | strings | no |  |  |  |
+| `metric_param_values` | tensor_like | no |  |  |  |
+| `weights` | string | no | uniform | `uniform`, `distance` |  |
+| `empty_neighbor_policy` | string | no | error | `error`, `default_value` |  |
+| `default_target` | tensor_like | no |  |  |  |
+| `outlier_label` | tensor_like | no |  |  |  |
+| `n_classes` | int | no |  |  | Since 0.2. The number of classes of a classifier: train_targets hold class indices 0 .. n_classes - 1 into the target's class labels, and the probability output has n_classes columns. |
+| `task` | string | no |  | `regression`, `classification` | The 0.1 name of task_type, which models written before 0.2 carry; read only when task_type is absent. |
+| `p` | float | no |  |  | The 0.1 Minkowski exponent, which models written before 0.2 carry; metric_param_values' p takes precedence. |
 
 ### Validation Rules
 
@@ -403,6 +408,10 @@ k-nearest or radius-neighbors classifier or regressor.
 - For binary_classification or multiclass_classification, train_targets must represent class labels.
 - For regression, train_targets must represent numeric target values.
 - For radius mode classification, outlier_label may be used when no neighbors are found within radius.
+- For regression, train_targets is [M] or [M, T]; the prediction has one column per target.
+- Neighbours are ordered by distance, a tie by training row; k_neighbors takes the first n_neighbors, radius those within radius.
+- weights = distance weighs each neighbour 1 / d, except that when any neighbour of a row is at distance 0 those neighbours weigh 1 and the others 0 (scikit-learn's rule). Regression is the weighted mean of the targets (the plain mean for uniform weights); classification the class of the largest total weight, a tie going to the smaller class index, with the probabilities each class's share of the weight.
+- A row with no neighbour (radius mode): a classifier with outlier_label predicts that class (probability 1 for it); otherwise empty_neighbor_policy = default_value gives default_target and error is an error.
 
 ### Converter Notes
 

@@ -573,12 +573,13 @@ Expand numeric features into B-spline basis features.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `knots` | tensor_like | yes |  |  |
-| `degree` | int | yes |  |  |
-| `include_bias` | bool | no | True |  |
-| `extrapolation` | string | no | constant | `error`, `constant`, `linear`, `continue`, `periodic` |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `knots` | tensor_like | yes |  |  |  |
+| `degree` | int | yes |  |  |  |
+| `include_bias` | bool | no | True |  |  |
+| `extrapolation` | string | no | constant | `error`, `constant`, `linear`, `continue`, `periodic` |  |
+| `handle_missing` | string | no | error | `error`, `zeros` | Since 0.2. A missing value's splines: null (error), or 0 (zeros). |
 
 ### Validation Rules
 
@@ -590,7 +591,9 @@ Expand numeric features into B-spline basis features.
 - degree must be >= 0.
 - The spline basis is evaluated feature-wise using the fitted knot vectors.
 - Output feature count is determined by the fitted knots, degree, number of logical input columns, and include_bias.
-- The extrapolation attribute controls behavior outside the fitted knot range.
+- knots is [n_t, F]: each feature's augmented knot vector t (scikit-learn's BSpline.t), the fitted range [t[degree], t[n_t - degree - 1]].
+- Each feature gives n = n_t - degree - 1 B-splines (periodic: n - degree, its first degree splines adding the wrapped ones), evaluated as scipy's BSpline is; include_bias = false drops each feature's last spline.
+- Outside the fitted range: constant sets the first (below) or last (above) degree columns to their values at the boundary and the rest to 0; linear sets the first (last) degree columns, degree + 1 of them for degree <= 1, to their boundary value plus the distance times their derivative there, the rest 0; continue extends the end polynomials; periodic maps x into the range by its period; error gives null.
 
 ### Converter Notes
 

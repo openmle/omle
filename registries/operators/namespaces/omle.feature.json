@@ -803,6 +803,17 @@
             "continue",
             "periodic"
           ]
+        },
+        {
+          "name": "handle_missing",
+          "type": "string",
+          "required": false,
+          "default": "error",
+          "enum_values": [
+            "error",
+            "zeros"
+          ],
+          "description": "Since 0.2. A missing value's splines: null (error), or 0 (zeros)."
         }
       ],
       "validation_rules": [
@@ -814,7 +825,9 @@
         "degree must be >= 0.",
         "The spline basis is evaluated feature-wise using the fitted knot vectors.",
         "Output feature count is determined by the fitted knots, degree, number of logical input columns, and include_bias.",
-        "The extrapolation attribute controls behavior outside the fitted knot range."
+        "knots is [n_t, F]: each feature's augmented knot vector t (scikit-learn's BSpline.t), the fitted range [t[degree], t[n_t - degree - 1]].",
+        "Each feature gives n = n_t - degree - 1 B-splines (periodic: n - degree, its first degree splines adding the wrapped ones), evaluated as scipy's BSpline is; include_bias = false drops each feature's last spline.",
+        "Outside the fitted range: constant sets the first (below) or last (above) degree columns to their values at the boundary and the rest to 0; linear sets the first (last) degree columns, degree + 1 of them for degree <= 1, to their boundary value plus the distance times their derivative there, the rest 0; continue extends the end polynomials; periodic maps x into the range by its period; error gives null."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.SplineTransformer.",
@@ -2164,7 +2177,7 @@
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the number of inputs in xs.",
         "thresholds must be a rank-1 tensor of shape [F], one threshold per input.",
-        "Binarization is applied independently to each input: xs[i] >= thresholds[i] → 1, else 0.",
+        "Binarization is applied independently to each input: xs[i] >= thresholds[i] \u2192 1, else 0.",
         "The number of outputs in ys must equal the number of inputs in xs.",
         "Output ys[i] corresponds to input xs[i].",
         "Each output ys[i] must preserve the shape of xs[i]."

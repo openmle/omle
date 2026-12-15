@@ -320,6 +320,7 @@ Produce derived column or tensor values from an embedded Expression.
 - The expression must resolve only names visible in the node input namespace.
 - Rank-1 inputs are interpreted as [N] columns.
 - Rank-2 inputs are interpreted as [N, F] matrices whose trailing dimension contains logical columns.
+- When the first input is a [N, F] matrix with F > 1, the expression is evaluated once per column, that input standing for the column, and the result is [N, F].
 - Tensor inputs may be referenced by name, but the expression must have a statically inferable output shape.
 - The expression result must preserve the leading batch dimension N.
 - The expression result must be a [N] column or a tensor whose first dimension is N.
@@ -832,6 +833,10 @@ Majority vote over aligned class-label columns.
 
 _(none)_
 
+### Validation Rules
+
+- Each input is one voter's label column [N]; the output is the label most of them give, a tie going to the smallest label (np.argmax over np.bincount, as scikit-learn's hard VotingClassifier).
+
 ### Converter Notes
 
 - Equivalent source operators: sklearn VotingClassifier with voting='hard'; PMML MiningModel segmentation with majority-vote-style classification; generic hard-voting ensembles.
@@ -863,6 +868,11 @@ Weighted majority vote over aligned class-label columns.
 | Name | Type | Required | Default | Enum Values |
 |------|------|----------|---------|-------------|
 | `weights` | floats | yes |  |  |
+
+### Validation Rules
+
+- weights holds one weight per input.
+- The output is the label with the largest total weight, a tie going to the smallest label (as scikit-learn's hard VotingClassifier with weights).
 
 ### Converter Notes
 

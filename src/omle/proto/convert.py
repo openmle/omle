@@ -208,7 +208,7 @@ def _copy_sparse_tensor(st: _ir_tensor.SparseTensor, msg: Any, pb2: Any) -> None
         _copy_scalar(st.default_value, msg.default_value)
     if st.csr is not None:
         _copy_csr_matrix(st.csr, msg.csr, pb2)
-    msg.attributes.update(st.attributes)
+    # The SparseTensor message has no attributes field: the IR's stay in the IR.
 
 
 def _copy_tensor_entry(entry: _ir_tensor.TensorEntry, msg: Any, pb2: Any) -> None:

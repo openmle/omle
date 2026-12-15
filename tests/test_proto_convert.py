@@ -319,6 +319,22 @@ def test_proto_roundtrip_tensor_entries(proto_json):
     assert len(coef_entry.dense.float32_data) == 12
 
 
+def test_proto_roundtrip_sparse_tensor_entry():
+    """A sparse constant (a KNN's or an SVM's training points fitted on
+    sparse data) serialises and comes back with its shape and CSR arrays."""
+    from omle import CSRMatrix, SparseTensor, TensorEntry
+    model = _build_linear_model()
+    model.tensor_entries.append(TensorEntry(id="points", sparse=SparseTensor(
+        name="points", type=TensorType(dtype=DataType.FLOAT64, shape=[2, 3]),
+        csr=CSRMatrix(indices=[0, 2, 1], indptr=[0, 2, 3], float64_data=[1.5, -2.0, 4.0]))))
+    recovered = proto_to_ir(ir_to_proto(model))
+    entry = next(e for e in recovered.tensor_entries if e.id == "points")
+    assert entry.sparse.type.shape == [2, 3]
+    assert entry.sparse.csr.indices == [0, 2, 1]
+    assert entry.sparse.csr.indptr == [0, 2, 3]
+    assert entry.sparse.csr.float64_data == [1.5, -2.0, 4.0]
+
+
 def test_proto_roundtrip_model_schema(proto_json):
     original = _build_linear_model()
     recovered = proto_to_ir(ir_to_proto(original))
