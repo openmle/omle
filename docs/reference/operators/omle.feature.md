@@ -19,7 +19,7 @@ _Feature preprocessing operators for OMLE._
 | [`Discretizer`](#discretizer) | binning | generic | Map numeric inputs to configured values according to interval bins. |
 | [`NormContinuous`](#normcontinuous) | normalization | generic | Apply feature-wise piecewise linear normalization using ordered breakpoints. |
 | [`SplineTransformer`](#splinetransformer) | basis_expansion | generic | Expand numeric features into B-spline basis features. |
-| [`OneHotEncoder`](#onehotencoder) | encoding | generic | Map one or more categorical input columns to binary indicator matrices, one per input column. |
+| [`OneHotEncoder`](#onehotencoder) | encoding | generic | Map one or more categorical input columns to binary indicator matrices, one per logical input column or all of them side by side. |
 | [`OrdinalEncoder`](#ordinalencoder) | encoding | generic | Map one or more categorical input columns to ordinal indices or precomputed numeric lookup values. |
 | [`LabelEncoder`](#labelencoder) | encoding | generic | Map one or more nominal label inputs to integer identifiers. |
 | [`NormDiscrete`](#normdiscrete) | encoding | generic | Map a column to a binary indicator for equality with one target value. |
@@ -607,7 +607,7 @@ Expand numeric features into B-spline basis features.
 
 **Category:** encoding  ·  **Since:** 0.1  ·  **Kind:** generic
 
-Map one or more categorical input columns to binary indicator matrices, one per input column.
+Map one or more categorical input columns to binary indicator matrices, one per logical input column or all of them side by side.
 
 ### Inputs
 
@@ -634,17 +634,19 @@ Map one or more categorical input columns to binary indicator matrices, one per 
 - Each input in xs must have leading row dimension N.
 - Each rank-1 input contributes one logical input column.
 - Each rank-2 input contributes its trailing column dimension logical input columns in order.
-- Let F be the number of inputs in xs.
-- categories must provide a rank-1 tensor containing the concatenated category vocabulary across all inputs.
+- Let F be the total number of logical input columns contributed by xs.
+- categories must provide a rank-1 tensor containing the concatenated category vocabulary across all logical input columns.
 - category_offsets must provide an integer tensor of shape [F + 1].
-- For input column i, its category list is categories[category_offsets[i] : category_offsets[i + 1]].
-- Each input is encoded independently into one binary indicator matrix ys[i] of shape [N, K_i] where K_i = category_offsets[i+1] - category_offsets[i].
+- For logical input column j, its category list is categories[category_offsets[j] : category_offsets[j + 1]].
+- Each logical input column j is encoded independently into a binary indicator block of width K_j = category_offsets[j+1] - category_offsets[j].
+- ys must hold either F outputs, ys[j] of shape [N, K_j] holding the block of logical input column j, or a single output of shape [N, K_0 + ... + K_(F-1)] holding every block in column order.
 
 ### Converter Notes
 
 - Equivalent source operators: sklearn.preprocessing.OneHotEncoder; pyspark.ml.feature.OneHotEncoder; category_encoders.OneHotEncoder.
-- Coverage notes: exact for fitted one-hot category lookup; each input column produces its own output matrix.
+- Coverage notes: exact for fitted one-hot category lookup; each logical input column produces its own indicator block, as its own output or side by side in one.
 - Lowering notes: For single-column encoding, category_offsets typically has shape [2]. Use tensor_ref for large shared vocabularies and inline tensor for small local vocabularies.
+- Lowering notes: several categorical columns held in one rank-2 tensor (such as a multi-column OrdinalEncoder's single output) can be read whole: each of its columns is a logical input column, with no need to split it into rank-1 tensors first.
 
 ---
 
@@ -664,7 +666,7 @@ Map one or more categorical input columns to ordinal indices or precomputed nume
 
 | Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
 |------|-----------|------------|--------------------|-----------|
-| `ys` | int64_if_attr_absent_else_same_type(encoded_values) | same_shape_as_corresponding_input | ORDINAL_if_attr_absent_else_CONTINUOUS |  |
+| `ys` | int64_if_attr_absent_else_same_type(encoded_values) | derived_from_input_and_operator | ORDINAL_if_attr_absent_else_CONTINUOUS |  |
 
 ### Attributes
 
@@ -691,9 +693,9 @@ Map one or more categorical input columns to ordinal indices or precomputed nume
 - If default_values is present, default_values must provide a numeric tensor of shape [F] giving the per-feature fallback for unseen categories.
 - If default_values is present, encoded_values must also be present.
 - If encoded_values is present and an unseen category is encountered for logical input column f, default_values[f] is used when default_values is present; otherwise the result is missing or follows the runtime unknown-category policy.
-- The number of outputs in ys must equal the number of inputs in xs.
-- Output ys[i] corresponds to input xs[i].
-- Each output ys[i] must preserve the shape of xs[i].
+- ys must hold either one output per input or a single output.
+- With one output per input, ys[i] corresponds to xs[i] and must preserve the shape of xs[i].
+- With a single output, ys[0] has shape [N, F] and holds the encoded logical input columns in order; with F = 1 it may instead have the shape of xs[0].
 
 ### Converter Notes
 

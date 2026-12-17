@@ -730,16 +730,26 @@ class ModelValidator:
                     if entry.dense is not None and entry.dense.string_data is not None:
                         k = len(entry.dense.string_data)
             if k is not None:
-                # Check declared output shape if present
-                for out in node.outputs:
-                    if out.type and len(out.type.shape) >= 2:
-                        last_dim = out.type.shape[-1]
-                        if last_dim != k:
-                            r.error(
-                                path,
-                                f"OneHotEncoder: output last dimension ({last_dim}) "
-                                f"must equal len(categories) ({k})",
-                            )
+                # ys is either one output holding every column's indicator
+                # block, as wide as all the categories, or one output per
+                # logical input column holding that column's block, so the
+                # widths add up to the categories instead. Checked only when
+                # every output declares a matrix shape with a known width.
+                widths = [out.type.shape[-1] if out.type and len(out.type.shape) >= 2
+                          else None for out in node.outputs]
+                if widths and all(w is not None and w >= 0 for w in widths):
+                    if len(widths) == 1 and widths[0] != k:
+                        r.error(
+                            path,
+                            f"OneHotEncoder: output last dimension ({widths[0]}) "
+                            f"must equal len(categories) ({k})",
+                        )
+                    elif len(widths) > 1 and sum(widths) != k:
+                        r.error(
+                            path,
+                            f"OneHotEncoder: the outputs' last dimensions {widths} "
+                            f"must add up to len(categories) ({k})",
+                        )
 
     # ── registry: expression / function checks ────────────────────────────────
 

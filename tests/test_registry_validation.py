@@ -444,6 +444,38 @@ def test_ohe_shape_matches():
     assert result.is_valid, str(result)
 
 
+def _ohe_per_column_model(widths):
+    """Two logical columns (2 + 3 categories) read from one [N, 2] input, one
+    output per column with the given declared widths."""
+    entries, attrs = _ohe_attrs(["a", "b", "x", "y", "z"], "ohe")
+    entries[1].dense.type = TensorType(dtype=DataType.INT64, shape=[3])
+    entries[1].dense.int64_data = [0, 2, 5]
+    return _base_model(
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
+        nodes=[Node(name="ohe", domain="omle.feature", op="OneHotEncoder",
+                    inputs=[NodeInput(name="X")],
+                    outputs=[NodeOutput(name=f"y{j}", type=TensorType(
+                                 dtype=DataType.FLOAT32, shape=[-1, w]))
+                             for j, w in enumerate(widths)],
+                    attributes=attrs)],
+        tensor_entries=entries,
+        outputs=[OutputSpec(name=f"y{j}") for j in range(len(widths))],
+    )
+
+
+def test_ohe_one_output_per_column():
+    """Each output holds its own column's block, so none is as wide as all
+    the categories; their widths add up to them."""
+    result = validate(_ohe_per_column_model([2, 3]))
+    assert result.is_valid, str(result)
+
+
+def test_ohe_per_column_widths_mismatch():
+    result = validate(_ohe_per_column_model([2, 2]))
+    assert not result.is_valid
+    assert any("add up to len(categories)" in e.message for e in result.errors)
+
+
 # ── Binarize operator ─────────────────────────────────────────────────────────
 
 def test_binarize_missing_threshold():

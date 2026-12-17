@@ -840,7 +840,7 @@
       "since": "0.1",
       "category": "encoding",
       "kind": "generic",
-      "summary": "Map one or more categorical input columns to binary indicator matrices, one per input column.",
+      "summary": "Map one or more categorical input columns to binary indicator matrices, one per logical input column or all of them side by side.",
       "inputs": [
         {
           "name": "xs",
@@ -895,16 +895,18 @@
         "Each input in xs must have leading row dimension N.",
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
-        "Let F be the number of inputs in xs.",
-        "categories must provide a rank-1 tensor containing the concatenated category vocabulary across all inputs.",
+        "Let F be the total number of logical input columns contributed by xs.",
+        "categories must provide a rank-1 tensor containing the concatenated category vocabulary across all logical input columns.",
         "category_offsets must provide an integer tensor of shape [F + 1].",
-        "For input column i, its category list is categories[category_offsets[i] : category_offsets[i + 1]].",
-        "Each input is encoded independently into one binary indicator matrix ys[i] of shape [N, K_i] where K_i = category_offsets[i+1] - category_offsets[i]."
+        "For logical input column j, its category list is categories[category_offsets[j] : category_offsets[j + 1]].",
+        "Each logical input column j is encoded independently into a binary indicator block of width K_j = category_offsets[j+1] - category_offsets[j].",
+        "ys must hold either F outputs, ys[j] of shape [N, K_j] holding the block of logical input column j, or a single output of shape [N, K_0 + ... + K_(F-1)] holding every block in column order."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.OneHotEncoder; pyspark.ml.feature.OneHotEncoder; category_encoders.OneHotEncoder.",
-        "Coverage notes: exact for fitted one-hot category lookup; each input column produces its own output matrix.",
-        "Lowering notes: For single-column encoding, category_offsets typically has shape [2]. Use tensor_ref for large shared vocabularies and inline tensor for small local vocabularies."
+        "Coverage notes: exact for fitted one-hot category lookup; each logical input column produces its own indicator block, as its own output or side by side in one.",
+        "Lowering notes: For single-column encoding, category_offsets typically has shape [2]. Use tensor_ref for large shared vocabularies and inline tensor for small local vocabularies.",
+        "Lowering notes: several categorical columns held in one rank-2 tensor (such as a multi-column OrdinalEncoder's single output) can be read whole: each of its columns is a logical input column, with no need to split it into rank-1 tensors first."
       ]
     },
     {
@@ -934,7 +936,7 @@
           "name": "ys",
           "variadic": true,
           "type_rule": "int64_if_attr_absent_else_same_type(encoded_values)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "shape_rule": "derived_from_input_and_operator",
           "measure_level_rule": "ORDINAL_if_attr_absent_else_CONTINUOUS"
         }
       ],
@@ -975,9 +977,9 @@
         "If default_values is present, default_values must provide a numeric tensor of shape [F] giving the per-feature fallback for unseen categories.",
         "If default_values is present, encoded_values must also be present.",
         "If encoded_values is present and an unseen category is encountered for logical input column f, default_values[f] is used when default_values is present; otherwise the result is missing or follows the runtime unknown-category policy.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "ys must hold either one output per input or a single output.",
+        "With one output per input, ys[i] corresponds to xs[i] and must preserve the shape of xs[i].",
+        "With a single output, ys[0] has shape [N, F] and holds the encoded logical input columns in order; with F = 1 it may instead have the shape of xs[0]."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.OrdinalEncoder; pyspark.ml.feature.StringIndexer as the closest Spark ML analogue; category_encoders.OrdinalEncoder.",
@@ -2177,7 +2179,7 @@
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the number of inputs in xs.",
         "thresholds must be a rank-1 tensor of shape [F], one threshold per input.",
-        "Binarization is applied independently to each input: xs[i] >= thresholds[i] \u2192 1, else 0.",
+        "Binarization is applied independently to each input: xs[i] >= thresholds[i] → 1, else 0.",
         "The number of outputs in ys must equal the number of inputs in xs.",
         "Output ys[i] corresponds to input xs[i].",
         "Each output ys[i] must preserve the shape of xs[i]."
