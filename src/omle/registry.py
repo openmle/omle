@@ -71,6 +71,8 @@ class OperatorDef:
     validation_rules: list[str]
     min_inputs: int                    # number of required (non-variadic) inputs
     has_variadic_input: bool
+    # The most outputs a node may have: None when an output is variadic.
+    max_outputs: Optional[int] = None
 
     def required_attrs(self) -> list[str]:
         return [a.name for a in self.attributes if a.required]
@@ -190,6 +192,9 @@ def _parse_operator_registry(data: dict) -> OperatorRegistry:
             required_inputs = sum(1 for i in inputs if i.get("required", True)
                                   and not i.get("variadic", False))
             has_variadic = any(i.get("variadic", False) for i in inputs)
+            outputs = op_raw.get("outputs", [])
+            max_outputs = (None if any(o.get("variadic", False) for o in outputs)
+                           else len(outputs))
 
             ops[(ns, op_raw["name"])] = OperatorDef(
                 name=op_raw["name"],
@@ -200,6 +205,7 @@ def _parse_operator_registry(data: dict) -> OperatorRegistry:
                 validation_rules=op_raw.get("validation_rules", []),
                 min_inputs=required_inputs,
                 has_variadic_input=has_variadic,
+                max_outputs=max_outputs,
             )
     return OperatorRegistry(ops)
 

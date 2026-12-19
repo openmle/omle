@@ -18,7 +18,7 @@ Composite scoping serves three purposes:
 
 OMLE defines a hierarchy of namespaces, one per scope:
 
-- The **top-level namespace** is the root scope. It is populated by `ModelSchema` preprocessing (from external `InputSpec` and `Feature` declarations) and extended by the outputs of top-level nodes.
+- The **top-level namespace** is the root scope. It is populated by the model's inputs, read through their features (`InputSpec` and its `Feature` declarations), and extended by the outputs of top-level nodes.
 
 - Each `CompositeNode` introduces a **local namespace**, distinct from the enclosing namespace. A local namespace is initialized from the composite's declared inputs and extended by the outputs of its internal nodes.
 
@@ -137,16 +137,16 @@ Validators should emit non-fatal warnings (not errors) for:
 
 ## Worked Example
 
-Consider a top-level graph with a model schema defining five features: `amount`, `merchant`, `user_age`, and `user_tenure_days`. The model applies two preprocessing composites and a classifier.
+Consider a top-level graph with four inputs, each with a feature: `amount`, `merchant`, `user_age`, and `user_tenure_days`. The model applies two preprocessing composites and a classifier.
 
 ### Model structure
 
 ```
-ModelSchema:
-  Feature: amount          (CONTINUOUS)
-  Feature: merchant        (NOMINAL)
-  Feature: user_age        (CONTINUOUS)
-  Feature: user_tenure_days (CONTINUOUS)
+Inputs:
+  amount            Feature (CONTINUOUS)
+  merchant          Feature (NOMINAL)
+  user_age          Feature (CONTINUOUS)
+  user_tenure_days  Feature (CONTINUOUS)
 
 Top-level nodes:
   preprocess_transaction  (composite)

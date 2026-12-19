@@ -1,4 +1,4 @@
-"""ModelSchema, Feature, Target, NameRange IR classes."""
+"""Feature, Target, NameRange IR classes."""
 
 from __future__ import annotations
 
@@ -46,16 +46,14 @@ class NameRange:
 
 @dataclass
 class Feature:
-    """Logical feature description."""
+    """Logical feature of an input, or of one column of a matrix input (InputSpec.features)."""
 
     # oneof naming
     name: Optional[str] = None
     range: Optional[NameRange] = None
 
     description: str = ""
-    type: Optional[TensorType] = None
     measure_level: MeasureLevel = MeasureLevel.MEASURE_LEVEL_UNSPECIFIED
-    source: str = ""
     index: int = 0
     missing_value_policy: MissingValuePolicy = MissingValuePolicy.MISSING_PROPAGATE
     missing_replacement_value: Optional[Scalar] = None
@@ -86,9 +84,7 @@ class Feature:
             name=d.get("name"),
             range=NameRange.from_dict(d["range"]) if "range" in d else None,
             description=d.get("description", ""),
-            type=TensorType.from_dict(d["type"]) if "type" in d else None,
             measure_level=enum_from_dict(MeasureLevel, d.get("measure_level")),
-            source=d.get("source", ""),
             index=d.get("index", 0),
             missing_value_policy=enum_from_dict(MissingValuePolicy, d.get("missing_value_policy")),
             missing_replacement_value=(
@@ -131,22 +127,4 @@ class Target:
             class_labels=[Scalar.from_dict(s) for s in d.get("class_labels", [])],
             description=d.get("description", ""),
             attributes=dict(d.get("attributes", {})),
-        )
-
-
-@dataclass
-class ModelSchema:
-    """Logical feature/target schema acting as an initial preprocessing stage."""
-
-    features: list[Feature] = field(default_factory=list)
-    targets: list[Target] = field(default_factory=list)
-
-    def to_dict(self) -> dict:
-        return obj_to_dict(self)
-
-    @classmethod
-    def from_dict(cls, d: dict) -> "ModelSchema":
-        return cls(
-            features=[Feature.from_dict(f) for f in d.get("features", [])],
-            targets=[Target.from_dict(t) for t in d.get("targets", [])],
         )

@@ -23,7 +23,7 @@ Operator Graph
 
 ### Model Schema
 
-`ModelSchema`, `Feature`, and `Target` describe the logical model interface, including data types, measure levels, value domains, and preprocessing policies.
+`InputSpec.features` (`Feature`) and `OMLEModel.targets` (`Target`) describe the logical model interface, including data types, measure levels, value domains, and preprocessing policies.
 
 This allows OMLE models to preserve information beyond raw tensor shapes.
 
@@ -43,11 +43,11 @@ where `N` is the batch size.
 
 ### Numeric Precision
 
-The precision a model computes in is part of the model, not of the data it is given. A producer records the source framework's precision in the model's declared types, and a consumer computes exactly that:
+A model declares the data it takes, and its graph the precision it computes in; neither depends on the data a caller gives it:
 
-- **Inputs.** A consumer converts each supplied input to its `InputSpec` dtype before evaluation: FLOAT32 data given to a FLOAT64 input is widened, FLOAT64 data given to a FLOAT32 input is narrowed. The dtype of the caller's array never changes the computation.
-- **Nodes.** A floating-point result's dtype follows the operator's type rule. `promote_to_float` gives FLOAT32 when every numeric input of the node is FLOAT32, and FLOAT64 otherwise. A consumer must not compute a node, or read one of its constants, at lower precision than that; a FLOAT64 constant is used at full width.
-- **Steps at lower precision.** Where the source framework computes a step in float32 (Spark's ALS multiplies its factors in float32, for instance), the producer says so explicitly with `Cast` nodes around that step.
+- **Inputs.** An `InputSpec` dtype is the data the model takes, its training data's dtype. A consumer converts each supplied input to it before evaluation: FLOAT32 data given to a FLOAT64 input is widened, FLOAT64 data given to a FLOAT32 input is narrowed. The dtype of the caller's array never changes the computation. A feature has its input's type: there is no separate feature type.
+- **Nodes.** A floating-point result's dtype follows the operator's type rule. `promote_to_float` gives FLOAT32 when every numeric input of the node is FLOAT32, and FLOAT64 otherwise. A consumer must not compute a node, or read one of its constants, at lower precision than that; a FLOAT64 constant is used at full width. A tree whose split thresholds are FLOAT32 rounds its inputs to float32 before comparing.
+- **Steps at another precision.** Where the source framework computes at a precision other than the data's, the producer says so with `Cast` nodes: widening float32 data that a framework computes in float64 (scikit-learn's linear models, LightGBM), or narrowing around a step it computes in float32 (Spark's ALS multiplies its factors in float32, for instance).
 
 Within this contract two conforming consumers can still differ in the last bits, from the order of floating-point operations and the rounding of library functions such as `exp`; they must not differ by computing at a different precision.
 
@@ -92,7 +92,7 @@ Verification allows consumers to check that a model behaves consistently after c
 The protobuf schema ([`protobuf/omle.proto`](../protobuf/omle.proto)) defines the wire format. Key messages:
 
 - `OMLEModel` — root document containing metadata, imports, interface, schema, graph, tensor entries, and functions
-- `ModelSchema` / `Feature` / `Target` — logical schema with preprocessing policies
+- `Feature` / `Target` — an input's features with preprocessing policies, and the model's targets
 - `Node` / `NodeInput` / `NodeOutput` — graph structure with rich output metadata
 - `CompositeNode` / `NameAlias` — scoped subgraphs with explicit name binding
 - `Expression` / `Apply` — elementwise tensor expression DSL
@@ -142,19 +142,32 @@ OMLE uses three independently versioned axes:
 - **Namespace versions** (`NamespaceImport.version`) — operator and function sets, one version per namespace, stated in the `version` field of each namespace file under [`registries/`](../registries). Adding an operator bumps its namespace and leaves the format version unchanged.
 - **Producer version** (`ModelMetadata.producer_version`) — the release of the tool that produced the model and may move with every tool release.
 
-Compatibility is determined by evidence before declaration.
+Before 1.0 (MAJOR 0), each MINOR may change anything, field numbers included. A tool reads exactly one MINOR and refuses a document declaring any other, whatever verification cases it carries: decoded against another MINOR's field numbers, values can land in the wrong fields without an error. A 0.6 tool reads 0.6.x documents only, and an older model is re-exported with a matching converter.
+
+From 1.0, compatibility is determined by evidence before declaration.
 
 A model containing verification cases records what its producer computed. A consumer that reproduces those outputs has demonstrated that it can read the model correctly and should not reject it solely because of the declared version.
 
 When a model contains no verification cases, the declared version becomes the primary compatibility signal:
 
-- **An older MINOR, newer tool:** read with its original meaning, without a warning. A MINOR that changes what an older document's content means defines how such a document is read, and every consumer applies that rule (Python's `omle.upgrade_model`, omle-runtime's loader and omle.js's `upgradeModel` share the same steps).
+- **An older MINOR, newer tool:** read with its original meaning, without a warning. A MINOR that changes what an older document's content means defines how such a document is read, and every consumer applies that rule.
 - **A newer MINOR, older tool:** the tool says so, because the document may use fields it cannot see, and it then loads the model or refuses it as it chooses.
 - **Another MAJOR:** not compatible.
 
+### Changes in 0.6
+
+The format moved from 0.2 to 0.6, the MINOR of the tool releases that read it (omle, omle-runtime, omle.js, omle-convert and omle-spark 0.6.x). A 0.2 model is refused and must be re-exported.
+
+- **`ModelSchema` removed:** an input's features are `InputSpec.features`, and the targets are `OMLEModel.targets`. `Feature` has no `source`, since the input that holds it is its source, and its fields are renumbered. The feature of an `[N]` input is that input, so it needs no name or index.
+- **Feature reading** is stated in full: missing, then invalid, then outlier, the result keeping the input's type; `INVALID_AS_MISSING` and `OUTLIER_AS_MISSING` continue through the missing policy; a matrix input is processed as a whole.
+- **Data and precision:** `InputSpec.type` is the data the model takes (its training data's dtype), and a consumer converts supplied data to it. `Feature.type` is removed: the precision the model computes in is the graph's (operator type rules, a tree's FLOAT32 split thresholds rounding its inputs, Cast nodes where the source framework narrows or widens).
+- **One output per operator (`omle.feature` 0.3):** an operator given several inputs writes one output holding their logical columns in order: StandardScaler, MinMaxScaler, RobustScaler, MaxAbsScaler, PowerTransformer, QuantileTransformer, Bucketizer, Discretizer, NormContinuous, OneHotEncoder (each column's indicator block side by side), OrdinalEncoder, LabelEncoder, Imputer, KNNImputer and Binarizer no longer write one output per input. With a single input the output keeps its shape; otherwise it is `[N, F]`. Imputer's inputs must share a dtype. Binarizer compares strictly (a value greater than its threshold gives 1), as scikit-learn and Spark ML do and as the runtimes always have.
+- **Cast (`omle.core` 0.3):** numeric only, to FLOAT32, FLOAT64, INT32 or INT64 named in capitals; an integer type truncates toward zero, as numpy and Spark do (the runtimes used to round).
+- **Null strings:** `StringList.null_indices` marks null strings. A null string is missing, and an empty string is an ordinary value. An encoder matches a null only to a null category (how a framework that learns missing as a category records it), and otherwise treats it as unseen. Text operators keep a null, tokenizers give no tokens for it, token and item lists skip it like padding, and NormDiscrete and MapValues read it as a missing input; `StringList` states every case.
+
 ### Changes in 0.2
 
-The format and every namespace moved from 0.1 to 0.2. A 0.1 model is read by 0.2 tools with its 0.1 meaning, without a warning. Two things a 0.1 document can contain are read differently in 0.2, and a 0.1 document is rewritten on reading:
+The format and every namespace moved from 0.1 to 0.2. 0.2 tools read a 0.1 model with its 0.1 meaning (0.6 tools refuse both). Two things a 0.1 document can contain are read differently in 0.2, and a 0.1 document is rewritten on reading:
 
 - `GaussianMixtureClustering.covariances` held each component's precision Cholesky factor for FULL (and for tied, written as FULL), which 0.2 keeps in `precisions_cholesky`, and for SPHERICAL each component's variance repeated across the features, `[K, F]` where 0.2 has `[K]`.
 - `HashingVectorizer` without `hash_function` meant MurmurHash3 x86_32, seed 42, and the non-negative remainder (Spark's `HashingTF`).

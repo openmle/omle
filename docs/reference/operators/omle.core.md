@@ -2,7 +2,7 @@
 
 _Core graph operators for OMLE._
 
-**Registry version:** 0.2
+**Registry version:** 0.3
 
 ## Operators
 
@@ -10,7 +10,7 @@ _Core graph operators for OMLE._
 |----------|----------|------|---------|
 | [`Identity`](#identity) | core | generic | Pass input through unchanged. |
 | [`Composite`](#composite) | structural | structured | Structured subgraph node with local scope and published inputs and outputs. |
-| [`Cast`](#cast) | core | generic | Cast a tensor to a target dtype. |
+| [`Cast`](#cast) | core | generic | Cast a numeric tensor to another numeric dtype. |
 | [`Concat`](#concat) | core | generic | Concatenate inputs along the last dimension. |
 | [`Split`](#split) | core | generic | Split a tensor along the last dimension into multiple outputs. |
 | [`Reshape`](#reshape) | core | generic | Reshape a tensor while preserving the leading row dimension. |
@@ -108,13 +108,13 @@ _(none)_
 
 **Category:** core  ·  **Since:** 0.1  ·  **Kind:** generic
 
-Cast a tensor to a target dtype.
+Cast a numeric tensor to another numeric dtype.
 
 ### Inputs
 
 | Name | Required | Variadic | Kind(s) |
 |------|----------|----------|---------|
-| `x` | yes | no | tensor |
+| `x` | yes | no | numeric_tensor |
 
 ### Outputs
 
@@ -124,14 +124,21 @@ Cast a tensor to a target dtype.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `output_dtype` | string | yes |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `output_dtype` | string | yes |  | `FLOAT32`, `FLOAT64`, `INT32`, `INT64` | The DataType name of the result, written in capitals as every output_dtype is. |
+
+### Validation Rules
+
+- x must be numeric (FLOAT32, FLOAT64 or an integer type); a STRING or BOOL x is not cast.
+- FLOAT32 rounds each value to the nearest float32; FLOAT64 holds it exactly.
+- An integer output_dtype truncates each value toward zero (numpy astype, Spark CAST).
+- A missing value (NaN) stays missing.
 
 ### Converter Notes
 
 - Equivalent source operators: dtype conversion steps such as numpy astype, Spark SQL CAST expressions, PMML type conversions, and explicit framework converter casts.
-- Coverage notes: Cast changes dtype while preserving shape and measure level. It does not imply semantic recoding, category lookup, scaling, or parsing of free-form strings beyond the declared dtype conversion semantics.
+- Coverage notes: Cast changes dtype while preserving shape and measure level. It does not imply semantic recoding, category lookup, scaling, or parsing of strings.
 - Lowering notes: Converters should insert Cast when source framework behavior requires a concrete dtype for downstream operators or output compatibility. Avoid using Cast to encode categorical mapping; use feature encoders instead.
 
 ---

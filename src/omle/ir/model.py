@@ -10,7 +10,7 @@ from .function import DefineFunction
 from .interface import InputSpec, OutputSpec
 from .metadata import ModelMetadata, NamespaceImport
 from .node import Node
-from .schema import ModelSchema
+from .schema import Target
 from .tensor import TensorEntry
 from .verification import ModelVerification, RuntimeWarmup, SampleInputSet
 
@@ -27,7 +27,7 @@ class OMLEModel:
     function_imports: list[NamespaceImport] = field(default_factory=list)
     inputs: list[InputSpec] = field(default_factory=list)
     outputs: list[OutputSpec] = field(default_factory=list)
-    model_schema: Optional[ModelSchema] = None
+    targets: list[Target] = field(default_factory=list)
     nodes: list[Node] = field(default_factory=list)
     verification: Optional[ModelVerification] = None
     warmup: Optional[RuntimeWarmup] = None
@@ -51,8 +51,7 @@ class OMLEModel:
                               for i in d.get("function_imports", [])],
             inputs=[InputSpec.from_dict(i) for i in d.get("inputs", [])],
             outputs=[OutputSpec.from_dict(o) for o in d.get("outputs", [])],
-            model_schema=ModelSchema.from_dict(d["model_schema"])
-                if "model_schema" in d else None,
+            targets=[Target.from_dict(t) for t in d.get("targets", [])],
             nodes=[Node.from_dict(n) for n in d.get("nodes", [])],
             tensor_entries=[TensorEntry.from_dict(c) for c in d.get("tensor_entries", [])],
             functions=[DefineFunction.from_dict(f) for f in d.get("functions", [])],

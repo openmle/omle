@@ -1,6 +1,6 @@
 {
   "name": "omle.feature",
-  "version": "0.2",
+  "version": "0.3",
   "description": "Feature preprocessing operators for OMLE.",
   "operators": [
     {
@@ -26,10 +26,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -53,17 +52,16 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "mean and scale, when present, must be numeric tensors compatible with F.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i].",
         "Scaling is applied independently to each logical input column."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.StandardScaler; pyspark.ml.feature.StandardScaler.",
         "Coverage notes: exact for fitted inference parameters mean and scale.",
         "Lowering notes: multiple logical input columns may be supplied either as one matrix or as mixed column and matrix inputs.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -89,10 +87,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -126,17 +123,16 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "data_min and data_max must be numeric tensors compatible with F.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i].",
         "Scaling is applied independently to each logical input column."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.MinMaxScaler; pyspark.ml.feature.MinMaxScaler.",
         "Coverage notes: exact for fitted inference parameters data_min, data_max, and feature range.",
         "Lowering notes: multiple logical input columns may be supplied either as one matrix or as mixed column and matrix inputs.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -162,10 +158,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -187,17 +182,16 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "center and scale must be numeric tensors compatible with F.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i].",
         "Scaling is applied independently to each logical input column."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.RobustScaler.",
         "Coverage notes: exact for fitted inference parameters center and scale.",
         "Lowering notes: no direct built-in Spark ML, PMML, or category_encoders equivalent is assumed.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -223,10 +217,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -243,17 +236,16 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "scale must be a numeric tensor compatible with F.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i].",
         "Scaling is applied independently to each logical input column."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.MaxAbsScaler; pyspark.ml.feature.MaxAbsScaler.",
         "Coverage notes: exact for fitted inference parameter scale.",
         "Lowering notes: multiple logical input columns may be supplied either as one matrix or as mixed column and matrix inputs.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -352,10 +344,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -397,21 +388,20 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "lambdas must provide a floating-point tensor compatible with F.",
         "If standardize = true, mean and scale must both be present and compatible with F.",
         "If standardize = false, mean and scale must be absent or ignored.",
         "If method = 'box_cox', all input values must be strictly positive.",
         "The power transform is applied feature-wise using the fitted lambda values.",
-        "If standardize = true, the transformed values are standardized using the fitted mean and scale.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "If standardize = true, the transformed values are standardized using the fitted mean and scale."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.PowerTransformer.",
         "Coverage notes: exact for fitted inference parameters of Box-Cox and Yeo-Johnson transforms.",
         "Lowering notes: only fitted inference parameters are exported; training-time estimation details are not represented.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -437,10 +427,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -471,21 +460,20 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "quantiles must provide a floating-point tensor of shape [Q, F] or equivalent compatible form.",
         "references must provide a floating-point tensor of shape [Q].",
         "Q must be >= 2.",
         "Each logical input column is transformed independently using the fitted quantile landmarks and references.",
         "If output_distribution = 'uniform', the output is the interpolated cumulative probability.",
-        "If output_distribution = 'normal', the output is the inverse-normal transform of the interpolated cumulative probability.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "If output_distribution = 'normal', the output is the inverse-normal transform of the interpolated cumulative probability."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.QuantileTransformer.",
         "Coverage notes: exact for fitted inference parameters quantiles, references, and output distribution.",
         "Lowering notes: only fitted quantile landmarks and references are exported; training-time sampling details are not represented.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -511,10 +499,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
+          "name": "y",
           "type_rule": "int64",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "ORDINAL"
         }
       ],
@@ -536,19 +523,18 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "boundaries must provide a rank-1 tensor containing concatenated boundary lists across logical input columns.",
         "boundary_offsets must provide an integer tensor of shape [F + 1].",
         "For logical input column j, its boundary list is boundaries[boundary_offsets[j] : boundary_offsets[j + 1]].",
-        "Bucketization is applied independently to each logical input column.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "Bucketization is applied independently to each logical input column."
       ],
       "converter_notes": [
         "Equivalent source operators: pyspark.ml.feature.Bucketizer; sklearn.preprocessing.KBinsDiscretizer with ordinal encoding.",
         "Coverage notes: exact for bucket-index style inference.",
         "Lowering notes: Supports one matrix with multiple columns, multiple single-column inputs, or mixed input forms.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -574,10 +560,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
+          "name": "y",
           "type_rule": "same_type(attr:output_dtype)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "derived_from_input_and_operator"
         }
       ],
@@ -634,22 +619,21 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "bin_left, bin_right, left_closed, right_closed, and bin_values must provide concatenated interval definitions across logical input columns.",
         "bin_offsets must provide an integer tensor of shape [F + 1].",
         "For logical input column j, its interval definitions are sliced by bin_offsets[j] : bin_offsets[j + 1].",
         "Within each logical input column, intervals should be non-overlapping.",
         "For each input value, the first matching interval for that logical input column determines the output.",
         "If no interval matches, default_value is used when present; otherwise the result is missing.",
-        "If map_missing_to is present, missing input values map to that value.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "If map_missing_to is present, missing input values map to that value."
       ],
       "converter_notes": [
         "Equivalent source operators: PMML Discretize; sklearn.preprocessing.KBinsDiscretizer only for partial interval-binning analogies.",
         "Coverage notes: exact for interval-to-value lookup semantics, including default and missing mapping.",
         "Lowering notes: Use Bucketizer instead when only ordinal bin indices are needed.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -675,10 +659,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -721,6 +704,8 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "orig_points and norm_points must provide rank-1 tensors containing concatenated breakpoint definitions across all logical input columns.",
         "point_offsets must provide an integer tensor of shape [F + 1].",
         "For logical input column j, its breakpoint pairs are defined by orig_points[point_offsets[j] : point_offsets[j + 1]] and norm_points[point_offsets[j] : point_offsets[j + 1]].",
@@ -733,16 +718,13 @@
         "If an input value is missing and map_missing_to is present, the output is map_missing_to.",
         "If an input value is missing and map_missing_to is absent, the output is missing.",
         "If outlier_treatment = 'as_missing_values' and an outlier is encountered, map_missing_to is used when present; otherwise the output is missing.",
-        "For an input value between two adjacent orig_points, output is computed by linear interpolation between the corresponding norm_points.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "For an input value between two adjacent orig_points, output is computed by linear interpolation between the corresponding norm_points."
       ],
       "converter_notes": [
         "Equivalent source operators: PMML NormContinuous.",
         "Coverage notes: exact for PMML piecewise linear interpolation semantics, including missing-value and outlier-treatment behavior.",
         "Lowering notes: Supports one matrix with multiple columns, multiple single-column inputs, or mixed input forms.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -840,7 +822,7 @@
       "since": "0.1",
       "category": "encoding",
       "kind": "generic",
-      "summary": "Map one or more categorical input columns to binary indicator matrices, one per input column.",
+      "summary": "Map one or more categorical input columns to binary indicator matrices, one per logical input column or all of them side by side.",
       "inputs": [
         {
           "name": "xs",
@@ -859,10 +841,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
+          "name": "y",
           "type_rule": "same_type(attr:output_dtype)",
-          "shape_rule": "derived_from_corresponding_input_and_operator",
+          "shape_rule": "derived_from_input_and_operator",
           "measure_level_rule": "FLAG",
           "domain_rule": "binary_0_1"
         }
@@ -895,16 +876,20 @@
         "Each input in xs must have leading row dimension N.",
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
-        "Let F be the number of inputs in xs.",
-        "categories must provide a rank-1 tensor containing the concatenated category vocabulary across all inputs.",
+        "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y has shape [N, K_0 + ... + K_(F-1)]: the indicator block of each logical input column, side by side in column order.",
+        "categories must provide a rank-1 tensor containing the concatenated category vocabulary across all logical input columns.",
         "category_offsets must provide an integer tensor of shape [F + 1].",
-        "For input column i, its category list is categories[category_offsets[i] : category_offsets[i + 1]].",
-        "Each input is encoded independently into one binary indicator matrix ys[i] of shape [N, K_i] where K_i = category_offsets[i+1] - category_offsets[i]."
+        "For logical input column j, its category list is categories[category_offsets[j] : category_offsets[j + 1]].",
+        "Each logical input column j is encoded independently into a binary indicator block of width K_j = category_offsets[j+1] - category_offsets[j]."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.OneHotEncoder; pyspark.ml.feature.OneHotEncoder; category_encoders.OneHotEncoder.",
-        "Coverage notes: exact for fitted one-hot category lookup; each input column produces its own output matrix.",
-        "Lowering notes: For single-column encoding, category_offsets typically has shape [2]. Use tensor_ref for large shared vocabularies and inline tensor for small local vocabularies."
+        "Coverage notes: exact for fitted one-hot category lookup; each logical input column produces its own indicator block, side by side in the one output.",
+        "Lowering notes: For single-column encoding, category_offsets typically has shape [2]. Use tensor_ref for large shared vocabularies and inline tensor for small local vocabularies.",
+        "Lowering notes: several categorical columns held in one rank-2 tensor (such as a multi-column OrdinalEncoder's single output) can be read whole: each of its columns is a logical input column, with no need to split it into rank-1 tensors first.",
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -931,10 +916,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
+          "name": "y",
           "type_rule": "int64_if_attr_absent_else_same_type(encoded_values)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "ORDINAL_if_attr_absent_else_CONTINUOUS"
         }
       ],
@@ -966,6 +950,8 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "categories must provide a rank-1 tensor containing the concatenated category vocabulary across all logical input columns.",
         "category_offsets must provide an integer tensor of shape [F + 1].",
         "For logical input column j, its category list is categories[category_offsets[j] : category_offsets[j + 1]].",
@@ -974,16 +960,13 @@
         "If encoded_values is present, each known category maps to its corresponding entry in encoded_values instead of its ordinal index.",
         "If default_values is present, default_values must provide a numeric tensor of shape [F] giving the per-feature fallback for unseen categories.",
         "If default_values is present, encoded_values must also be present.",
-        "If encoded_values is present and an unseen category is encountered for logical input column f, default_values[f] is used when default_values is present; otherwise the result is missing or follows the runtime unknown-category policy.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "If encoded_values is present and an unseen category is encountered for logical input column f, default_values[f] is used when default_values is present; otherwise the result is missing or follows the runtime unknown-category policy."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.OrdinalEncoder; pyspark.ml.feature.StringIndexer as the closest Spark ML analogue; category_encoders.OrdinalEncoder.",
         "Coverage notes: exact for fitted category lookup tables; Spark StringIndexer ordering policies may require converter-specific preprocessing.",
         "Lowering notes: Supports one matrix with multiple columns, multiple single-column inputs, or mixed input forms. Without encoded_values, this matches standard ordinal encoding semantics. With encoded_values, this operator performs per-category numeric lookup using the same category tables.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -1010,10 +993,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
+          "name": "y",
           "type_rule": "int64",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "NOMINAL"
         }
       ],
@@ -1035,20 +1017,19 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
         "labels must provide a rank-1 tensor containing the concatenated label vocabulary across all logical input columns.",
         "label_offsets must provide an integer tensor of shape [F + 1].",
         "For logical input column j, its label list is labels[label_offsets[j] : label_offsets[j + 1]].",
         "Each logical input column is encoded independently to one nominal integer-ID logical output column.",
-        "Encoded integer IDs are nominal identifiers and do not imply semantic order.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "Encoded integer IDs are nominal identifiers and do not imply semantic order."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.LabelEncoder for single-target style usage; pyspark.ml.feature.StringIndexer as the closest Spark ML analogue.",
         "Coverage notes: exact for nominal label-to-id lookup semantics across logical input columns.",
         "Lowering notes: Supports one matrix with multiple columns, multiple single-column inputs, or mixed input forms. Unlike OrdinalEncoder, the encoded integer IDs are nominal rather than ordinal.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -2080,11 +2061,10 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "same_type_as_corresponding_input",
-          "shape_rule": "same_shape_as_corresponding_input",
-          "measure_level_rule": "same_measure_level_as_corresponding_input"
+          "name": "y",
+          "type_rule": "same_type(xs)",
+          "shape_rule": "logical_columns(xs)",
+          "measure_level_rule": "same_measure_level(xs)"
         }
       ],
       "attributes": [
@@ -2106,10 +2086,10 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the dtype, shape, and measure level of xs[i].",
-        "If fill_value is present, it must be coercible to the dtype of every input to which it is applied.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
+        "All inputs in xs must have the same dtype, all numeric or all STRING; y has that dtype and measure level.",
+        "If fill_value is present, it must be coercible to the dtype of xs.",
         "If fill_tensor is present, it must provide fitted fill values compatible with the F logical feature slots contributed by xs.",
         "Missing-value replacement is applied independently to each logical feature slot."
       ],
@@ -2117,7 +2097,7 @@
         "Equivalent source operators: sklearn.impute.SimpleImputer for fixed fitted fill values; pyspark.ml.feature.Imputer for fitted mean or median numeric imputation.",
         "Coverage notes: exact for runtime missing-value substitution using exported fill values.",
         "Lowering notes: converters may lower framework-specific mean, median, most-frequent, or constant strategies into explicit fill_value or fill_tensor parameters.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -2143,10 +2123,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
+          "name": "y",
           "type_rule": "same_type(attr:output_dtype)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "FLAG",
           "domain_rule": "binary_0_1"
         }
@@ -2175,18 +2154,17 @@
         "All inputs in xs must have the same leading row dimension N.",
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
-        "Let F be the number of inputs in xs.",
-        "thresholds must be a rank-1 tensor of shape [F], one threshold per input.",
-        "Binarization is applied independently to each input: xs[i] >= thresholds[i] \u2192 1, else 0.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i]."
+        "Let F be the total number of logical input columns contributed by xs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
+        "thresholds must be a rank-1 tensor of shape [F], one threshold per logical input column, or of shape [1], one threshold for every column.",
+        "Binarization is applied independently to each logical input column j: a value greater than its threshold gives 1, any other value 0 (scikit-learn and Spark ML compare strictly)."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.preprocessing.Binarizer; pyspark.ml.feature.Binarizer.",
         "Coverage notes: exact for threshold-based binary conversion semantics.",
         "Lowering notes: For a single-column encoder, thresholds has shape [1]. Use the same value for all columns to replicate a uniform threshold.",
-        "Lowering notes: multiple inputs remain separate; ys[i] preserves the boundary and shape of xs[i]."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     },
     {
@@ -2295,10 +2273,9 @@
       ],
       "outputs": [
         {
-          "name": "ys",
-          "variadic": true,
-          "type_rule": "promote_to_float(corresponding_input)",
-          "shape_rule": "same_shape_as_corresponding_input",
+          "name": "y",
+          "type_rule": "promote_to_float(xs)",
+          "shape_rule": "logical_columns(xs)",
           "measure_level_rule": "CONTINUOUS"
         }
       ],
@@ -2357,7 +2334,9 @@
         "Each rank-1 input contributes one logical input column.",
         "Each rank-2 input contributes its trailing column dimension logical input columns in order.",
         "Let F be the total number of logical input columns contributed by xs.",
-        "The operator forms the logical feature space of width F for neighbor-distance computation while preserving the original input boundaries in its outputs.",
+        "The operator has exactly one output, y, however many inputs xs holds.",
+        "y holds the logical input columns in order: with a single input it has the shape of xs[0], otherwise shape [N, F].",
+        "The operator forms the logical feature space of width F for neighbor-distance computation.",
         "train_features must provide a numeric rank-2 tensor of shape [M, F].",
         "n_neighbors must be >= 1 and <= M.",
         "metric = 'nan_euclidean' computes distances using only jointly observed logical feature columns and ignores columns missing in either row.",
@@ -2365,9 +2344,6 @@
         "For each missing logical feature value, neighbors are selected from training rows using the configured metric.",
         "If weights = 'uniform', the imputed value is the arithmetic mean of the selected neighbor values that are observed for that logical feature column.",
         "If weights = 'distance', the imputed value is the distance-weighted mean of the selected neighbor values that are observed for that logical feature column.",
-        "The number of outputs in ys must equal the number of inputs in xs.",
-        "Output ys[i] corresponds to input xs[i].",
-        "Each output ys[i] must preserve the shape of xs[i].",
         "nan_euclidean distance between a row x and a training row y: with P the coordinates present in both, d = sqrt(F / |P| * s), where s depends on distance_formula; d is NaN when P is empty.",
         "distance_formula = 'direct': s = sum over j in P of (x_j - y_j)^2.",
         "distance_formula = 'expanded' (scikit-learn's nan_euclidean_distances): set missing coordinates of x and y to 0; s = max(0, max(0, (-2 * sum_j x_j y_j + sum_j x_j^2) + sum_j y_j^2) - sum over j missing in y of x_j^2 - sum over j missing in x of y_j^2), evaluated in that order.",
@@ -2378,7 +2354,7 @@
         "Equivalent source operators: sklearn.impute.KNNImputer.",
         "Coverage notes: exact for fitted nearest-neighbor imputation semantics using exported training features.",
         "Lowering notes: converters should export the fitted training feature matrix directly in train_features. Converters may still insert an explicit Concat node before KNNImputer, but it is not required.",
-        "Lowering notes: multiple inputs remain separate in the output even though all logical feature columns participate jointly in neighbor-distance computation."
+        "Lowering notes: several inputs give one output, y; NodeOutput.field_names names its columns."
       ]
     }
   ]

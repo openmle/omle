@@ -113,7 +113,7 @@ def test_function_registry_resolve_unknown():
 
 def _base_model(**kwargs) -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.2.0", name="test"),
+        metadata=ModelMetadata(format_version="0.6.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=kwargs.pop("outputs", [OutputSpec(name="X", role=OutputRole.PREDICTION)]),
         **kwargs,
@@ -442,6 +442,48 @@ def test_ohe_shape_matches():
     )
     result = validate(model)
     assert result.is_valid, str(result)
+
+
+def _ohe_per_column_model(widths):
+    """Two logical columns (2 + 3 categories) read from one [N, 2] input, one
+    output per column with the given declared widths."""
+    entries, attrs = _ohe_attrs(["a", "b", "x", "y", "z"], "ohe")
+    entries[1].dense.type = TensorType(dtype=DataType.INT64, shape=[3])
+    entries[1].dense.int64_data = [0, 2, 5]
+    return _base_model(
+        operator_imports=[NamespaceImport(namespace="omle.feature", version="0.2")],
+        nodes=[Node(name="ohe", domain="omle.feature", op="OneHotEncoder",
+                    inputs=[NodeInput(name="X")],
+                    outputs=[NodeOutput(name=f"y{j}", type=TensorType(
+                                 dtype=DataType.FLOAT32, shape=[-1, w]))
+                             for j, w in enumerate(widths)],
+                    attributes=attrs)],
+        tensor_entries=entries,
+        outputs=[OutputSpec(name=f"y{j}") for j in range(len(widths))],
+    )
+
+
+def test_ohe_one_output_per_column_is_an_error():
+    """Several logical columns give one output, their blocks side by side."""
+    result = validate(_ohe_per_column_model([2, 3]))
+    assert not result.is_valid
+    assert any("has 1 output; the node declares 2" in e.message for e in result.errors)
+
+
+def test_feature_operator_with_several_inputs_has_one_output():
+    """Imputer over two columns: one output holds both; two outputs are refused."""
+    def model(n_out):
+        return _base_model(
+            operator_imports=[NamespaceImport(namespace="omle.feature", version="0.3")],
+            nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
+                        inputs=[NodeInput(name="x0"), NodeInput(name="x1")],
+                        outputs=[NodeOutput(name=f"y{j}") for j in range(n_out)],
+                        attributes=[_attr("fill_value", f64=0.0)])],
+            outputs=[OutputSpec(name=f"y{j}") for j in range(n_out)],
+        )
+    assert validate(model(1)).is_valid, str(validate(model(1)))
+    assert any("Imputer" in e.message and "declares 2" in e.message
+               for e in validate(model(2)).errors)
 
 
 # ── Binarize operator ─────────────────────────────────────────────────────────

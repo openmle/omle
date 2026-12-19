@@ -203,27 +203,28 @@ def _inspect_outputs(model) -> list[str]:
 
 
 def _inspect_schema(model) -> list[str]:
-    if not model.model_schema:
+    features = [(spec, feat) for spec in model.inputs for feat in spec.features]
+    if not features and not model.targets:
         return [_section_header("Schema") + "  " + _dim("(none)")]
-    schema = model.model_schema
     lines = [_section_header("Schema")]
 
-    if schema.features:
-        lines.append(f"  {_bold('Features')} ({len(schema.features)})")
-        for feat in schema.features:
-            names = feat.expand_names()
+    if features:
+        lines.append(f"  {_bold('Features')} ({len(features)})")
+        for spec, feat in features:
+            names = feat.expand_names() or [spec.name]
             name_str = ", ".join(names[:5])
             if len(names) > 5:
                 name_str += f"  … (+{len(names) - 5} more)"
-            t = _fmt_type(feat.type)
+            t = _fmt_type(spec.type) if spec.type is not None and len(spec.type.shape) <= 1 else ""
             ml = feat.measure_level.name if feat.measure_level.value != 0 else ""
-            src = f"← {feat.source}[{feat.index}]" if feat.source else ""
+            matrix = spec.type is not None and len(spec.type.shape) > 1
+            src = f"← {spec.name}[{feat.index}]" if matrix else ""
             parts = [name_str, t, _yellow(ml) if ml else "", _dim(src) if src else ""]
             lines.append("    " + "  ".join(p for p in parts if p))
 
-    if schema.targets:
-        lines.append(f"  {_bold('Targets')} ({len(schema.targets)})")
-        for tgt in schema.targets:
+    if model.targets:
+        lines.append(f"  {_bold('Targets')} ({len(model.targets)})")
+        for tgt in model.targets:
             t = _fmt_type(tgt.type)
             kind = tgt.kind.name if tgt.kind.value != 0 else ""
             labels = ""

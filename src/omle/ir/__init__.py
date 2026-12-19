@@ -50,7 +50,6 @@ from .enums import (
     SimplePredicateOperator,
     SimpleSetOperator,
     SVMKernelType,
-    SVMMulticlassStrategy,
     TargetKind,
     TaskType,
     TreeAggregation,
@@ -79,7 +78,7 @@ from .predicate import (
     SimpleSetPredicate,
     TruePredicate,
 )
-from .schema import Feature, ModelSchema, NameRange, Target
+from .schema import Feature, NameRange, Target
 from .tensor import CSRMatrix, SparseTensor, Tensor, TensorEntry
 from .types import NameRef, Scalar, TensorRef, TensorType, TensorValue
 from .verification import (
@@ -100,7 +99,7 @@ __all__ = [
     "SimplePredicateOperator", "SimpleSetOperator", "BooleanOperator",
     "TreeNodeKind", "TreeSplitOp", "TreeAggregation",
     "DistanceMeasure", "CovarianceType",
-    "TaskType", "SVMKernelType", "SVMMulticlassStrategy", "NeuralNetworkActivation",
+    "TaskType", "SVMKernelType", "NeuralNetworkActivation",
     "DetectionMode", "ScorePolarity",
     # core types
     "Scalar", "TensorType", "TensorRef", "TensorValue", "NameRef", "Tensor", "SparseTensor", "CSRMatrix", "TensorEntry",
@@ -111,7 +110,7 @@ __all__ = [
     # domain
     "ValueDomain", "ContinuousDomain", "DiscreteDomain", "Interval", "DomainValue",
     # schema
-    "ModelSchema", "Feature", "Target", "NameRange",
+    "Feature", "Target", "NameRange",
     # expression
     "Expression", "Apply",
     # predicate

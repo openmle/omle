@@ -185,12 +185,6 @@ class TaskType(Enum):
     ANOMALY_DETECTION = 5
 
 
-class SVMMulticlassStrategy(Enum):
-    MULTICLASS_STRATEGY_UNSPECIFIED = 0
-    ONE_VS_REST = 1
-    ONE_VS_ONE = 2
-
-
 class SVMKernelType(Enum):
     KERNEL_TYPE_UNSPECIFIED = 0
     LINEAR = 1

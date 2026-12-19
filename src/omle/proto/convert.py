@@ -63,9 +63,9 @@ def ir_to_proto(model: _ir_model.OMLEModel) -> Any:
     for spec in model.outputs:
         _copy_output_spec(spec, msg.outputs.add(), pb2)
 
-    # schema
-    if model.model_schema:
-        _copy_model_schema(model.model_schema, msg.model_schema, pb2)
+    # targets
+    for t in model.targets:
+        _copy_target(t, msg.targets.add(), pb2)
 
     # nodes
     for node in model.nodes:
@@ -118,6 +118,8 @@ def _copy_input_spec(spec: _ir_iface.InputSpec, msg: Any, pb2: Any) -> None:
     if spec.type:
         _copy_tensor_type(spec.type, msg.type, pb2)
     msg.description = spec.description
+    for f in spec.features:
+        _copy_feature(f, msg.features.add(), pb2)
     msg.attributes.update(spec.attributes)
 
 
@@ -137,7 +139,6 @@ def _copy_output_binding(binding: _ir_iface.OutputBinding, msg: Any, pb2: Any) -
     msg.target_name = binding.target_name
     for s in binding.values:
         _copy_scalar(s, msg.values.add())
-    msg.segment_id = binding.segment_id
     msg.rank = binding.rank
     msg.attributes.update(binding.attributes)
 
@@ -176,11 +177,17 @@ def _copy_tensor(t: _ir_tensor.Tensor, msg: Any, pb2: Any) -> None:
     elif t.int64_data:
         msg.int64_data.values.extend(t.int64_data)
     elif t.string_data:
-        msg.string_data.values.extend(t.string_data)
+        _copy_strings(t.string_data, msg.string_data)
     elif t.bytes_data:
         msg.bytes_data.values.extend(t.bytes_data)
     elif t.bool_data:
         msg.bool_data.values.extend(t.bool_data)
+
+
+def _copy_strings(values: list, msg: Any) -> None:
+    """A StringList: a null string (None) as "" with its position in null_indices."""
+    msg.values.extend("" if v is None else v for v in values)
+    msg.null_indices.extend(i for i, v in enumerate(values) if v is None)
 
 
 def _copy_csr_matrix(csr: _ir_tensor.CSRMatrix, msg: Any, pb2: Any) -> None:
@@ -197,7 +204,7 @@ def _copy_csr_matrix(csr: _ir_tensor.CSRMatrix, msg: Any, pb2: Any) -> None:
     elif csr.int64_data:
         msg.int64_data.values.extend(csr.int64_data)
     elif csr.string_data:
-        msg.string_data.values.extend(csr.string_data)
+        _copy_strings(csr.string_data, msg.string_data)
 
 
 def _copy_sparse_tensor(st: _ir_tensor.SparseTensor, msg: Any, pb2: Any) -> None:
@@ -220,23 +227,13 @@ def _copy_tensor_entry(entry: _ir_tensor.TensorEntry, msg: Any, pb2: Any) -> Non
     msg.attributes.update(entry.attributes)
 
 
-def _copy_model_schema(schema: _ir_schema.ModelSchema, msg: Any, pb2: Any) -> None:
-    for f in schema.features:
-        _copy_feature(f, msg.features.add(), pb2)
-    for t in schema.targets:
-        _copy_target(t, msg.targets.add(), pb2)
-
-
 def _copy_feature(feat: _ir_schema.Feature, msg: Any, pb2: Any) -> None:
     if feat.name is not None:
         msg.name = feat.name
     elif feat.range is not None:
         _copy_name_range(feat.range, msg.range)
     msg.description = feat.description
-    if feat.type:
-        _copy_tensor_type(feat.type, msg.type, pb2)
     msg.measure_level = feat.measure_level.value
-    msg.source = feat.source
     msg.index = feat.index
     msg.missing_value_policy = feat.missing_value_policy.value
     if feat.missing_replacement_value:
@@ -283,9 +280,7 @@ def _copy_value_domain(domain: _ir_domain.ValueDomain, msg: Any, pb2: Any) -> No
             v = msg.discrete.values.add()
             if dv.value:
                 _copy_scalar(dv.value, v.value)
-            if dv.original_value:
-                _copy_scalar(dv.original_value, v.original_value)
-            v.display_name = dv.display_name
+            v.description = dv.description
             v.property = dv.property.value
         msg.discrete.ordered = domain.discrete.ordered
 
@@ -497,8 +492,6 @@ def _copy_clustering(cl: _ir_bodies.Clustering, msg: Any, pb2: Any) -> None:
 def _copy_svm(svm: _ir_bodies.SVM, msg: Any, pb2: Any) -> None:
     msg.task_type = svm.task_type.value
     msg.post_transform = svm.post_transform.value
-    if svm.multiclass_strategy is not None:
-        msg.multiclass_strategy = svm.multiclass_strategy.value
     if svm.linear is not None:
         _copy_tensor_value(svm.linear.coefficients, msg.linear.coefficients, pb2)
         _copy_tensor_value(svm.linear.intercept, msg.linear.intercept, pb2)

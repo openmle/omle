@@ -9,8 +9,8 @@ from omle import (
     Feature,
     FunctionParameter,
     InputSpec,
+    MeasureLevel,
     ModelMetadata,
-    ModelSchema,
     NameRange,
     Node,
     NodeInput,
@@ -19,7 +19,9 @@ from omle import (
     OutputRole,
     OutputSpec,
     Scalar,
+    Target,
     TensorRef,
+    TensorType,
     assert_valid,
     validate,
 )
@@ -27,7 +29,7 @@ from omle import (
 
 def _minimal_valid_model() -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.2.0", name="test"),
+        metadata=ModelMetadata(format_version="0.6.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=[OutputSpec(name="X", role=OutputRole.PREDICTION)],
     )
@@ -97,11 +99,14 @@ def test_output_resolves_to_node_output():
 
 # ── name ranges ───────────────────────────────────────────────────────────────
 
+def _matrix_input(*features, width=100):
+    return InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT64, shape=[-1, width]),
+                     features=list(features))
+
+
 def test_name_range_negative_start():
     model = _minimal_valid_model()
-    model.model_schema = ModelSchema(
-        features=[Feature(range=NameRange(prefix="f", start=-1, end=10), source="X")]
-    )
+    model.inputs = [_matrix_input(Feature(range=NameRange(prefix="f", start=-1, end=10)))]
     result = validate(model)
     assert not result.is_valid
     assert any("start" in e.message for e in result.errors)
@@ -109,9 +114,7 @@ def test_name_range_negative_start():
 
 def test_name_range_end_less_than_start():
     model = _minimal_valid_model()
-    model.model_schema = ModelSchema(
-        features=[Feature(range=NameRange(prefix="f", start=5, end=3), source="X")]
-    )
+    model.inputs = [_matrix_input(Feature(range=NameRange(prefix="f", start=5, end=3)))]
     result = validate(model)
     assert not result.is_valid
     assert any("end" in e.message for e in result.errors)
@@ -121,25 +124,54 @@ def test_name_range_end_less_than_start():
 
 def test_duplicate_feature_names():
     model = _minimal_valid_model()
-    model.model_schema = ModelSchema(
-        features=[
-            Feature(name="age", source="X"),
-            Feature(name="age", source="X"),
-        ]
-    )
+    model.inputs = [_matrix_input(Feature(name="age", index=0), Feature(name="age", index=1))]
     result = validate(model)
     assert not result.is_valid
     assert any("Duplicate feature" in e.message for e in result.errors)
 
 
-def test_feature_unknown_source():
+def test_feature_index_outside_the_input():
     model = _minimal_valid_model()
-    model.model_schema = ModelSchema(
-        features=[Feature(name="age", source="nonexistent")]
-    )
+    model.inputs = [_matrix_input(Feature(range=NameRange(prefix="f", start=0, end=3), index=2),
+                                  width=4)]
     result = validate(model)
     assert not result.is_valid
-    assert any("Source" in e.message for e in result.errors)
+    assert any("fall outside" in e.message for e in result.errors)
+
+
+def test_matrix_features_name_its_columns():
+    spec = _matrix_input(Feature(name="a", index=0),
+                         Feature(range=NameRange(prefix="f", start=0, end=2), index=1), width=3)
+    model = _minimal_valid_model()
+    model.inputs = [spec]
+    assert validate(model).is_valid, str(validate(model))
+    assert spec.column_names() == ["a", "f0", "f1"]
+
+
+def test_column_input_feature_is_unnamed():
+    """A FLOAT64 column read as FLOAT32: the feature only adds properties."""
+    model = _minimal_valid_model()
+    col = TensorType(dtype=DataType.FLOAT64, shape=[-1])
+    model.inputs = [InputSpec(name="X", type=col, features=[Feature(
+        measure_level=MeasureLevel.CONTINUOUS)])]
+    assert validate(model).is_valid, str(validate(model))
+
+
+@pytest.mark.parametrize("feature", [Feature(name="X"), Feature(name="age"),
+                                     Feature(range=NameRange(prefix="f", start=0, end=1))])
+def test_column_input_feature_sets_no_name(feature):
+    model = _minimal_valid_model()
+    col = TensorType(dtype=DataType.FLOAT64, shape=[-1])
+    model.inputs = [InputSpec(name="X", type=col, features=[feature])]
+    assert any("sets no name or range" in e.message for e in validate(model).errors)
+    model.inputs = [InputSpec(name="X", type=col, features=[Feature(), Feature()])]
+    assert any("at most one feature" in e.message for e in validate(model).errors)
+
+
+def test_duplicate_target_names():
+    model = _minimal_valid_model()
+    model.targets = [Target(name="y"), Target(name="y")]
+    assert any("Duplicate target" in e.message for e in validate(model).errors)
 
 
 # ── nodes ─────────────────────────────────────────────────────────────────────
@@ -428,7 +460,7 @@ def _tree_model(default_child, children_index=(1, 2), kinds=None, ensemble=False
         node.tree_ensemble = TreeEnsemble(trees=[tree])
     else:
         node.tree = tree
-    return OMLEModel(metadata=ModelMetadata(format_version="0.2.0", name="test"),
+    return OMLEModel(metadata=ModelMetadata(format_version="0.6.0", name="test"),
                      inputs=[InputSpec(name="X")],
                      outputs=[OutputSpec(name="y", role=OutputRole.PREDICTION)],
                      nodes=[node])

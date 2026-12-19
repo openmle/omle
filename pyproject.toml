@@ -49,35 +49,34 @@ proto = [
     "protobuf>=7.35.1",
 ]
 convert = [
-    "omle-convert",
+    "omle-convert>=0.6.0",
 ]
-# >=0.5.3: the first release with cp315 wheels. Without the floor, a resolver
-# backtracking to an older release would fall back to a source build of the
-# C++ extension on Python 3.15.
+# >=0.6.0: the first release reading format 0.6, the one this package writes
+# (before 1.0 a runtime reads one format MINOR only).
 runtime = [
-    "omle-runtime>=0.5.3",
+    "omle-runtime>=0.6.0",
 ]
-# >=0.5.1: the first release with a manylinux_2_28_aarch64 wheel. Without the
-# floor, a resolver backtracking to an older release would fall back to a
-# source build of the C++ server (gRPC, Drogon, OpenSSL) on linux-aarch64,
-# which fails rather than installing.
+# >=0.6.0 for every component: format 0.6, the one this package writes (before
+# 1.0 a tool reads one format MINOR only). The floor also keeps a resolver from
+# backtracking to an omle-server before 0.5.1, which had no
+# manylinux_2_28_aarch64 wheel and would fall back to a source build of the C++
+# server (gRPC, Drogon, OpenSSL) on linux-aarch64 that fails.
 server = [
-    "omle-server>=0.5.1",
+    "omle-server>=0.6.0",
 ]
 spark = [
-    "omle-spark",
+    "omle-spark>=0.6.0",
 ]
 viewer = [
-    "omle-viewer",
+    "omle-viewer>=0.6.0",
 ]
-# Every component. omle-server joined once 0.5.1 added linux-aarch64, the one
-# platform it lacked that the others cover; see [server] for the floor.
+# Every component, at the floors above.
 all = [
-    "omle-convert",
-    "omle-runtime>=0.5.3",
-    "omle-server>=0.5.1",
-    "omle-spark",
-    "omle-viewer",
+    "omle-convert>=0.6.0",
+    "omle-runtime>=0.6.0",
+    "omle-server>=0.6.0",
+    "omle-spark>=0.6.0",
+    "omle-viewer>=0.6.0",
 ]
 dev = [
     "pytest>=8.0",

@@ -10,9 +10,9 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **1.1** `ModelMetadata.format_version` must be a valid semver string in `MAJOR.MINOR.PATCH` form. *Error.*
 
-**1.2** A model declaring the validator's MAJOR at the same or an older MINOR is read. An older MINOR keeps the meaning it had: it is validated as its equivalent in the current MINOR, after the steps the newer MINORs define for reading older documents. *No diagnostic.*
+**1.2** Before 1.0 (MAJOR 0), a model must declare the validator's MAJOR.MINOR exactly, any PATCH. Another MINOR may number its fields differently, so a model declaring one cannot be read at all, whatever verification cases it carries. *Error.*
 
-**1.3** A model declaring a newer MINOR, or another MAJOR, is not implemented by the validator: it may use fields the validator cannot see. When the model carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
+**1.3** From 1.0, a model declaring the validator's MAJOR at the same or an older MINOR is read, an older MINOR with the meaning it had. A model declaring a newer MINOR, or another MAJOR, may use fields the validator cannot see: when it carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
 
 ---
 
@@ -41,23 +41,23 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 - If the output is a multi-column probability tensor, the size of the last dimension must equal the number of `class_labels`. *Error.*
 - If the output is a single-column probability for one bound class, `OutputBinding.values` must contain exactly one Scalar matching one of the `class_labels`. *Error.*
 
-**3.5** `OutputBinding.target_name`, when set, must resolve to a `Target.name` declared in `ModelSchema.targets`. *Error.*
+**3.5** `OutputBinding.target_name`, when set, must resolve to a `Target.name` declared in `OMLEModel.targets`. *Error.*
 
 ---
 
-## 4. Schema
+## 4. Features and targets
 
-**4.1** Every `Feature.name` (after `NameRange` expansion) must be unique within `ModelSchema.features`. *Error.*
+**4.1** Every `Feature.name` (after `NameRange` expansion) must be unique within its `InputSpec.features`. *Error.*
 
-**4.2** `Feature.source` must reference an existing `InputSpec.name`. *Error.*
+**4.2** An `[N]` input has at most one feature, which sets neither `name` nor `range` (its name is the input's). *Error.*
 
-**4.3** `Feature.index` must be within the bounds of the source input's last dimension. For ranges, all expanded indices must be in bounds. *Error.*
+**4.3** For an `[N, D]` input, every `Feature.index` must be within `[0, D)`. For ranges, all expanded indices must be in bounds. *Error.*
 
-**4.4** `Feature.missing_replacement_value` must be coercible to `Feature.type.dtype` when `missing_value_policy = MISSING_AS_VALUE`. *Error.*
+**4.4** `Feature.missing_replacement_value` must be coercible to its input's dtype (`InputSpec.type.dtype`) when `missing_value_policy = MISSING_AS_VALUE`. *Error.*
 
-**4.5** `Feature.invalid_replacement_value` must be coercible to `Feature.type.dtype` when `invalid_value_policy = INVALID_AS_VALUE`. *Error.*
+**4.5** `Feature.invalid_replacement_value` must be coercible to its input's dtype (`InputSpec.type.dtype`) when `invalid_value_policy = INVALID_AS_VALUE`. *Error.*
 
-**4.6** Every `Target.name` must be unique within `ModelSchema.targets`. *Error.*
+**4.6** Every `Target.name` must be unique within `OMLEModel.targets`. *Error.*
 
 **4.7** For `Target.kind = BINARY`, `class_labels` must contain exactly 2 entries. *Error.*
 
@@ -388,6 +388,8 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **17.4** All operator-specific `validation_rules` from the operator registry must be satisfied. *Error.*
 
 **17.5** Output-type derivation rules must produce results consistent with declared `NodeOutput.type` when both are present. *Error if contradiction.*
+
+**17.6** A node must not have more `Node.outputs` than its operator declares, unless one of the declared outputs is variadic. In particular an `omle.feature` operator given several inputs writes one output holding their logical columns in order, named by `NodeOutput.field_names`. *Error.*
 
 ---
 

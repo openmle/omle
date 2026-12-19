@@ -14,7 +14,7 @@ def valid_model_file(tmp_path):
     import omle
     model = omle.OMLEModel(
         metadata=omle.ModelMetadata(
-            format_version="0.2.0",
+            format_version="0.6.0",
             name="iris_clf",
             producer="test",
             source_frameworks=[omle.SourceFramework(name="scikit-learn", version="1.4.0")],
@@ -25,35 +25,25 @@ def valid_model_file(tmp_path):
         inputs=[omle.InputSpec(
             name="X",
             type=omle.TensorType(dtype=omle.DataType.FLOAT32, shape=[-1, 4]),
+            features=[
+                omle.Feature(name=n, index=i,
+                             measure_level=omle.MeasureLevel.CONTINUOUS)
+                for i, n in enumerate(("sepal_length", "sepal_width",
+                                       "petal_length", "petal_width"))
+            ],
         )],
         outputs=[
             omle.OutputSpec(name="y_pred", role=omle.OutputRole.PREDICTION),
             omle.OutputSpec(name="y_prob", role=omle.OutputRole.PROBABILITY),
         ],
-        model_schema=omle.ModelSchema(
-            features=[
-                omle.Feature(name="sepal_length", source="X", index=0,
-                                type=omle.TensorType(dtype=omle.DataType.FLOAT32, shape=[-1]),
-                                measure_level=omle.MeasureLevel.CONTINUOUS),
-                omle.Feature(name="sepal_width",  source="X", index=1,
-                                type=omle.TensorType(dtype=omle.DataType.FLOAT32, shape=[-1]),
-                                measure_level=omle.MeasureLevel.CONTINUOUS),
-                omle.Feature(name="petal_length", source="X", index=2,
-                                type=omle.TensorType(dtype=omle.DataType.FLOAT32, shape=[-1]),
-                                measure_level=omle.MeasureLevel.CONTINUOUS),
-                omle.Feature(name="petal_width",  source="X", index=3,
-                                type=omle.TensorType(dtype=omle.DataType.FLOAT32, shape=[-1]),
-                                measure_level=omle.MeasureLevel.CONTINUOUS),
-            ],
-            targets=[
-                omle.Target(
-                    name="species",
-                    kind=omle.TargetKind.MULTICLASS,
-                    class_labels=[omle.Scalar.string(s) for s in
-                                  ("setosa", "versicolor", "virginica")],
-                )
-            ],
-        ),
+        targets=[
+            omle.Target(
+                name="species",
+                kind=omle.TargetKind.MULTICLASS,
+                class_labels=[omle.Scalar.string(s) for s in
+                              ("setosa", "versicolor", "virginica")],
+            )
+        ],
         tensor_entries=[
             omle.TensorEntry(id="coef", dense=omle.Tensor(
                 name="coef",

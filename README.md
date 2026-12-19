@@ -37,7 +37,7 @@ OMLE provides:
 - **Compact Protocol Buffers serialization**
 - **Embedded verification, warm-up, and sample data**
 - **Versioned operators and functions**
-- **Precision as part of the model**: a model declares the precision it computes in, and every conforming runtime computes exactly that
+- **Data and precision as part of the model**: a model declares the data it takes, and its graph the precision it computes in
 - **Cross-language inference**
 
 OMLE uses a hybrid representation combining a logical schema, an operator graph, and structured model definitions where preserving ML semantics matters.
@@ -171,7 +171,7 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 
 | Framework | Coverage | Notes |
 |---|---|---|
-| scikit-learn | 183 of scikit-learn 1.9's 208 classes; the rest are listed with the reason | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
+| scikit-learn | 182 of scikit-learn 1.10's 207 classes; the rest are listed with the reason | Pipelines, trees, ensembles, linear models, SVM, MLP, KNN, Naive Bayes, clustering, anomaly detection, decomposition, text, preprocessing, `category_encoders` |
 | Spark ML | All 27 of Spark 4.3's model classes and all 37 of its feature and text transformers; 6 third-party models (`xgboost.spark`, XGBoost4J, SynapseML LightGBM) | Every saved Spark ML model and transformer class (pipelines, `RFormula`, `SQLTransformer`, LDA, ALS, FPGrowth, LSH, …) |
 | statsmodels | 23 model classes | Linear, robust, quantile, GLM, GEE and GAM models, Logit, Probit, MNLogit, OrderedModel, the count, zero-inflated and hurdle models, MixedLM and PHReg; formulas (patsy and formulaic) with their splines and transforms; offset and exposure; prediction intervals |
 | XGBoost | 5 scikit-learn wrappers, `Booster`, JSON | Random-forest and ranking models; categorical features |
