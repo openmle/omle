@@ -6,7 +6,7 @@ package omle;
 // OMLE: Open Machine Learning Exchange
 // ============================================================
 //
-// Format version: 0.2.0
+// Format version: 0.6.0
 //
 // This is the one place the format version is written in this file; every
 // "this version" below means it. Producers record it in
@@ -140,9 +140,9 @@ message OMLEModel {
 
   // External inputs of the model inference interface.
   //
-  // These declare the external input slots accepted by the model.
-  // If ModelSchema is present, downstream graph computation observes the
-  // schema-preprocessed versions of these inputs rather than raw values.
+  // These declare the external input slots accepted by the model. An input
+  // with features (InputSpec.features) is read through them first: downstream
+  // graph computation observes the processed values rather than raw ones.
   repeated InputSpec inputs = 4;
 
   // External outputs of the model inference interface.
@@ -155,19 +155,11 @@ message OMLEModel {
   // uniquely to such a value.
   repeated OutputSpec outputs = 5;
 
-  // Logical feature/target schema used by the model.
+  // Supervised target fields associated with the model (see Target).
   //
-  // ModelSchema is not only descriptive metadata. When present, it defines
-  // the initial preprocessing stage of the model. External inputs are
-  // interpreted through ModelSchema before they are consumed by downstream
-  // nodes.
-  //
-  // Feature bindings defined by ModelSchema determine how input values are
-  // read and preprocessed, including data casting when the external input
-  // type and internal feature type do not match, and handling for missing,
-  // invalid, and outlier values. Downstream references observe these
-  // processed values, not the original raw input values.
-  ModelSchema model_schema = 6;
+  // Optional. An output describing a target refers to it by name through
+  // OutputSpec.binding.target_name.
+  repeated Target targets = 6;
 
   // Graph nodes that implement transformations and model execution.
   //
@@ -257,17 +249,24 @@ message ModelMetadata {
   // schema version targeted by the model document, in MAJOR.MINOR.PATCH
   // form.
   //
-  // A consumer "implements" a version when it implements that MAJOR at that
-  // MINOR or a newer one. It reads a document of an older MINOR with the
-  // meaning that MINOR gave it: a MINOR that changes what something an older
-  // document can contain means must say how a consumer reads the older
+  // Before 1.0 (MAJOR 0), every MINOR may change anything, field numbers
+  // included, and says nothing about reading another MINOR. A consumer
+  // implements exactly one MINOR and must refuse a document declaring any
+  // other: decoding it against another MINOR's field numbers can put values in
+  // the wrong fields without any error. This check comes before anything
+  // else, the rules below included.
+  //
+  // From 1.0, a consumer "implements" a version when it implements that MAJOR
+  // at that MINOR or a newer one. It reads a document of an older MINOR with
+  // the meaning that MINOR gave it: a MINOR that changes what something an
+  // older document can contain means must say how a consumer reads the older
   // document, keyed on the version it declares, and consumers must do so. An
   // older document therefore loads without any warning. A newer MINOR may use
   // fields a consumer cannot see, and another MAJOR is not compatible: neither
   // is implemented.
   //
-  // Compatibility is decided by evidence first, and by this field only when
-  // no evidence is available:
+  // Compatibility is then decided by evidence first, and by this field only
+  // when no evidence is available:
   //
   //   1. This field states what a producer targeted. It is a declaration,
   //      not proof: a consumer may implement the declared version and still
@@ -292,15 +291,14 @@ message ModelMetadata {
   //      does not implement, the version difference should be reported as a
   //      probable cause. It usually is.
   //
-  // PATCH changes are backward-compatible clarifications or fixes. MINOR may
-  // add optional fields, messages and enum values without invalidating
-  // existing documents. Adding an operator or a standard function does NOT
+  // From 1.0, PATCH changes are backward-compatible clarifications or fixes,
+  // and a MINOR may add optional fields, messages and enum values without
+  // invalidating existing documents. Adding an operator or a standard function does NOT
   // require a MINOR bump here: operator and function sets are versioned
   // independently, per namespace, and a model records the versions it needs
   // in operator_imports and function_imports (see NamespaceImport).
   //
-  // Before 1.0 a MINOR may change existing meanings, but only together with
-  // the rule for reading documents of the MINOR before it.
+  // Before 1.0 a MINOR may change anything (see above).
   //
   // Example: "1.4.2". The version this file defines is at the top.
   string format_version = 1;
@@ -597,23 +595,49 @@ message Scalar {
 
 // Declares one external input of the model inference interface.
 //
-// Inputs declare externally supplied input slots. If ModelSchema is present,
-// graph nodes consume the schema-preprocessed values of these inputs.
+// Inputs declare externally supplied input slots. Graph nodes consume an
+// input's values as its features (below) process them, or as supplied when it
+// has none.
 message InputSpec {
   // Input name.
   //
   // Names should be unique within OMLEModel.inputs.
   string name = 1;
 
-  // Input tensor type and shape contract.
+  // Input tensor type and shape contract: the data the model takes, the dtype
+  // of its training data.
   //
-  // The dtype is also the precision the model computes in: a consumer converts
-  // supplied data to this dtype before evaluation, widening or narrowing it,
-  // so the caller's array dtype never changes the result.
+  // A consumer converts supplied data to this dtype before evaluation,
+  // widening or narrowing it, so the caller's array dtype never changes the
+  // result. The precision the model then computes in is the graph's: each
+  // operator's output type follows its type rule, structured models compute
+  // at the precision of their parameters where the operator says so (a tree
+  // with FLOAT32 split thresholds compares its inputs as float32), and a
+  // Cast node narrows or widens a value where the source framework does.
   TensorType type = 2;
 
   // Human-readable description of the input.
   string description = 3;
+
+  // Logical features this input carries, with how each is read (see Feature).
+  //
+  // Optional: an input without features is used as supplied, as one feature
+  // named after the input. Features are not only descriptive: they define the
+  // first processing stage, applying the missing, invalid and outlier
+  // policies. Downstream nodes observe the processed values, never the raw
+  // ones; a processed value keeps the input's type.
+  //
+  // For an [N] input, at most one feature, describing the input itself. It
+  // sets neither name nor range: the input's name is its name. Typically it
+  // gives the input a measure level, a domain, or a missing / invalid /
+  // outlier policy.
+  //
+  // For an [N, D] input, features describe its columns, each by its index
+  // (a NameRange covers consecutive columns from its index). They may cover
+  // only some columns. Their names are the input's column names: the input
+  // exposes them as named fields, which downstream nodes can refer to through
+  // NameRef { value: <input>, field: <feature> }, like NodeOutput.field_names.
+  repeated Feature features = 4;
 
   // Extra input metadata.
   map<string, string> attributes = 20;
@@ -690,105 +714,66 @@ message OutputBinding {
   // should contain exactly that one class value.
   repeated Scalar values = 2;
 
-  // Associated segment identifier, if the output is emitted by a segment.
-  string segment_id = 3;
-
   // Associated rank, if the output is ranked or top-k style.
   //
   // Example: rank = 1 for top-1.
-  int32 rank = 4;
+  int32 rank = 3;
 
   // Extra binding metadata.
   map<string, string> attributes = 20;
 }
 
 // ============================================================
-// Model schema
+// Features and targets
 // ============================================================
 
-// Logical schema describing optional model features and targets.
-//
-// ModelSchema is optional.
-//
-// When ModelSchema is absent, all model inputs are treated as features
-// by default using the input names and input tensor types declared in
-// the external inference interface.
-//
-// ModelSchema provides a way to attach richer semantic information to
-// selected features and targets, such as:
+// Features attach semantic information to an input or to its columns
+// (InputSpec.features), such as:
 //
 // - measurement level
 // - value domains
 // - missing / invalid / outlier handling
-// - logical source / index mappings
 //
-// Producers do not need to emit ModelSchema when no additional feature
-// or target information is required.
+// A feature has no type of its own: its values have the type of its input
+// (InputSpec.type), and so do its replacement values.
 //
-// Even when ModelSchema is present, producers may emit only the subset
-// of features that need extra semantic information, and omit other
-// features that are fully implied by the model inputs.
+// Producers do not need to emit features when no such information is
+// required, and may describe only the columns that need it.
 //
-// For a feature that directly corresponds to a same-named input, and does
-// not need additional binding information, duplicated fields such as
-// source and type may be omitted.
-//
-// If a feature refers to an input with a different name, such as a matrix
-// input, source and type must be provided explicitly.
-//
-// ModelSchema is not represented as a Node, but it semantically precedes
-// all ordinary nodes in the graph.
-//
-// Feature names are logical feature identifiers. They are not automatically
-// introduced as separate DAG-visible values. DAG-visible names come from
-// InputSpec.name and NodeOutput.name.
-//
-// For matrix- or tensor-like inputs, ModelSchema preprocessing may cause
-// the processed parent value to expose named fields derived from
-// Feature.name. Downstream nodes can refer to such a single feature through
-// NameRef { value, field }, where value is the parent input or output name
-// and field is the feature name.
+// Feature names are logical feature identifiers. They are not introduced as
+// separate DAG-visible values: DAG-visible names come from InputSpec.name and
+// NodeOutput.name. A matrix input exposes its features' names as named fields
+// of its processed value.
 //
 // Example: matrix input
 //
-//   InputSpec: name = "X"
+//   InputSpec: name = "X",
+//              type = { dtype: FLOAT32, shape: [N, 2] },
+//              features = [
+//                { name = "age",
+//                  index = 0,
+//                  measure_level = CONTINUOUS,
+//                  domain = { continuous = { intervals = [
+//                    { left_margin: 0, right_margin: 120, closure: CLOSED_CLOSED }
+//                  ] } },
+//                  missing_value_policy = MISSING_AS_VALUE,
+//                  missing_replacement_value = { double_value: 0 } },
+//                { name = "income",
+//                  index = 1,
+//                  measure_level = CONTINUOUS,
+//                  domain = { continuous = { intervals = [
+//                    { left_margin: 0, right_margin: 1000000, closure: CLOSED_CLOSED }
+//                  ] } },
+//                  outlier_value_policy = OUTLIER_AS_EXTREME } ]
 //
-//   Feature:   name = "age",
-//              source = "X",
-//              index = 0,
-//              type = { dtype: FLOAT32, shape: [N] },
-//              measure_level = CONTINUOUS,
-//              domain = { continuous = { intervals = [
-//                { left_margin: 0, right_margin: 120, closure: CLOSED_CLOSED }
-//              ] } },
-//              missing_value_policy = MISSING_AS_VALUE,
-//              missing_replacement_value = { double_value: 0 }
-//
-//   Feature:   name = "income",
-//              source = "X",
-//              index = 1,
-//              type = { dtype: FLOAT32, shape: [N] },
-//              measure_level = CONTINUOUS,
-//              domain = { continuous = { intervals = [
-//                { left_margin: 0, right_margin: 1000000, closure: CLOSED_CLOSED }
-//              ] } },
-//              outlier_value_policy = OUTLIER_AS_EXTREME
-//
-// After ModelSchema preprocessing:
-// - "X" remains the DAG-visible value
+// After the features are applied:
+// - "X" remains the DAG-visible value, still FLOAT32
 // - "X" exposes named fields "age" and "income"
 //
 // Downstream nodes may refer to:
 // - NameRef { value: "X" }
 // - NameRef { value: "X", field: "age" }
 // - NameRef { value: "X", field: "income" }
-message ModelSchema {
-  // Logical input features used by the model.
-  repeated Feature features = 1;
-
-  // Logical target fields associated with the model.
-  repeated Target targets = 2;
-}
 
 // Range of auto-generated names: prefix + str(i) for i in [start, end).
 // Example: { prefix: "f", start: 0, end: 500 } expands to "f0".."f499".
@@ -815,14 +800,37 @@ message NameRange {
 
 // Logical feature description.
 //
-// A Feature attaches semantic information to one logical model input
-// feature, such as measurement level, value domain, missing / invalid /
-// outlier handling, logical source mapping, or other feature metadata.
+// A Feature attaches semantic information to an input, or to one column of a
+// matrix input, as part of InputSpec.features: measurement level, value
+// domain, missing / invalid / outlier handling, or other feature metadata.
 //
-// Feature.name is a logical feature identifier. It does not automatically
-// become a separate DAG-visible value. For matrix- or tensor-like sources,
-// it may instead define the named field exposed on the processed parent
-// value, which downstream nodes can access through NameRef.field.
+// Feature.name is a logical feature identifier. It does not become a separate
+// DAG-visible value. For a matrix input it names the column, as a field of the
+// processed input that downstream nodes can access through NameRef.field.
+//
+// How a value is read, in order:
+//
+//   1. Missing: NaN in a numeric input, a null string in a STRING one
+//      (an empty string is an ordinary value), or a value the domain marks
+//      MISSING. Handled by missing_value_policy.
+//   2. Invalid: a value the domain marks INVALID, or one outside a discrete
+//      domain that lists VALID values. Handled by invalid_value_policy.
+//   3. Outlier: a numeric value outside every interval of a continuous
+//      domain. Handled by outlier_value_policy.
+//
+// The result has the input's type: a feature has no type of its own.
+//
+// "Missing" as a result (MISSING_PROPAGATE) is NaN, or a null string in a
+// STRING input; "invalid" as a result (INVALID_RETURN_INVALID) is the same.
+// INVALID_AS_MISSING and OUTLIER_AS_MISSING continue with the missing policy,
+// so a MISSING_AS_VALUE replacement applies to them; a value that
+// MISSING_AS_INVALID sends back to the invalid policy and INVALID_AS_MISSING
+// sends on again is missing. Replacement values have the input's type: a
+// string Scalar for a STRING input.
+//
+// A matrix input with features is processed as a whole: a downstream node
+// referring to it sees its processed value, columns without a feature
+// unchanged.
 message Feature {
   // Policy applied when an input feature is missing.
   enum MissingValuePolicy {
@@ -863,17 +871,16 @@ message Feature {
     OUTLIER_AS_EXTREME = 2;
   }
 
-  // Exactly one of these specifies which logical feature or features this
-  // declaration covers.
+  // Which column or columns of an [N, D] input this declaration covers:
+  // exactly one of these. Neither is set for the feature of an [N] input.
   //
   // If range is used, this declaration is equivalent to multiple Feature
   // entries, one for each expanded name, with all other fields copied
-  // unchanged. If index is set, expanded features use consecutive source
-  // indices starting at index.
+  // unchanged. Expanded features use consecutive indices starting at index.
   //
   // Validators must check that expanded names do not collide with other
-  // Feature names in the same ModelSchema, and that expanded source
-  // indices remain within the bound InputSpec's column range.
+  // Feature names of the same input, and that expanded indices remain within
+  // the input's column range.
   oneof naming {
     // Single logical feature name.
     string name = 1;
@@ -885,64 +892,36 @@ message Feature {
   // Human-readable description of the feature.
   string description = 3;
 
-  // Feature tensor type.
-  //
-  // Even scalar-like features are represented using TensorType so that
-  // OMLE can support scalar, vector, or higher-rank logical features.
-  //
-  // The feature type describes the internal feature representation after
-  // ModelSchema preprocessing. It may differ from the external input type.
-  // For example, an input may be FLOAT32 while the corresponding feature
-  // is represented internally as FLOAT64.
-  //
-  // type may be omitted only when the feature directly refers to a
-  // same-named input and the input type already provides the needed
-  // information. Otherwise, type must be provided explicitly.
-  TensorType type = 4;
-
   // Feature semantic measurement level.
-  MeasureLevel measure_level = 5;
+  MeasureLevel measure_level = 4;
 
-  // Source input name from which this feature is read.
+  // The column this feature describes, for an [N, D] input; 0 for an [N] one.
   //
-  // This typically refers to an InputSpec.name.
-  //
-  // source may be omitted only when the feature directly refers to a
-  // same-named input. Otherwise, source must be provided explicitly.
-  string source = 6;
-
-  // Index within the source input when the source is vector or matrix-like.
-  //
-  // For scalar sources, this is usually 0 or ignored by convention.
-  //
-  // For matrix- or tensor-like sources, this identifies which logical
-  // subfield of the source is described by this Feature.
-  //
-  // When range is used, expanded features use consecutive source indices
-  // starting at this value. Validators must ensure that all expanded
-  // indices remain valid for the bound source input.
-  int32 index = 7;
+  // When range is used, expanded features use consecutive indices starting
+  // at this value. Validators must ensure that all expanded indices remain
+  // within the input's columns.
+  int32 index = 5;
 
   // Policy applied when the feature value is missing.
-  MissingValuePolicy missing_value_policy = 8;
+  MissingValuePolicy missing_value_policy = 6;
 
   // Replacement value used when missing_value_policy = MISSING_AS_VALUE.
-  Scalar missing_replacement_value = 9;
+  Scalar missing_replacement_value = 7;
 
   // Policy applied when the feature value is invalid.
-  InvalidValuePolicy invalid_value_policy = 10;
+  InvalidValuePolicy invalid_value_policy = 8;
 
   // Replacement value used when invalid_value_policy = INVALID_AS_VALUE.
-  Scalar invalid_replacement_value = 11;
+  Scalar invalid_replacement_value = 9;
 
   // Policy applied when the feature value is an outlier.
-  OutlierValuePolicy outlier_value_policy = 12;
+  OutlierValuePolicy outlier_value_policy = 10;
 
   // Optional declared value domain for the feature.
   //
   // This domain constrains or documents expected values. Consumers may use it
   // for validation, conversion, or interpretation.
-  ValueDomain domain = 13;
+  ValueDomain domain = 11;
 
   // Extra feature metadata.
   map<string, string> attributes = 20;
@@ -973,7 +952,9 @@ message Target {
   // Target name.
   string name = 1;
 
-  // Target tensor type.
+  // Target tensor type: the dtype of the training target, as InputSpec.type
+  // is the training data's (STRING for string class labels, an integer type
+  // for integer ones, FLOAT64 for a regression target).
   TensorType type = 2;
 
   // High-level task type for the target.
@@ -984,7 +965,13 @@ message Target {
 
   // Classification labels in target value order.
   //
-  // Used for BINARY and MULTICLASS targets.
+  // Used for BINARY and MULTICLASS targets. A structured model's prediction
+  // (Tree, TreeEnsemble, Linear, ...) is a class's position in this list. A
+  // model's PREDICTION output holds what the source framework's prediction
+  // holds: when that is the label (scikit-learn's predict) and the labels are
+  // not 0..K-1, a MapValues after the structured model maps the position to
+  // class_labels[position]. A framework that predicts the position (Spark ML,
+  // whose IndexToString maps it back) keeps it.
   repeated Scalar class_labels = 5;
 
   // Human-readable description of the target.
@@ -1086,17 +1073,11 @@ message DomainValue {
   // Canonical scalar value represented by this domain entry.
   Scalar value = 1;
 
-  // Optional original or source value from which value is derived.
-  //
-  // This may be used when the declared domain value is a normalized,
-  // encoded, or canonicalized form of an original source value.
-  Scalar original_value = 2;
-
-  // Optional display name for UI or reporting.
-  string display_name = 3;
+  // Human-readable description of the value, for UI or reporting.
+  string description = 2;
 
   // Property of this value within the domain.
-  ValueProperty property = 4;
+  ValueProperty property = 3;
 }
 
 // ============================================================
@@ -1171,6 +1152,28 @@ message Int64List {
 // Wrapper for repeated string values.
 message StringList {
   repeated string values = 1;
+
+  // Positions in values of null (missing) strings, ascending; values holds an
+  // empty string at each. Null is distinct from the empty string, which is an
+  // ordinary value.
+  //
+  // Operators treat a null string as missing. An encoder (OrdinalEncoder,
+  // LabelEncoder, OneHotEncoder, TargetEncoder) matches it only against a null
+  // category, which is how a framework that learns missing as a category
+  // records it, and otherwise treats it as a value it does not know: its
+  // unseen-value default, NaN, or no indicator. In an expression it is missing
+  // (is_missing is true, coalesce passes over it, a comparison with it is
+  // missing). An operator that passes or rearranges strings (Identity,
+  // Concat, TakeSlots, Split, Reshape, Select) keeps it null, and so does one
+  // that maps a string to a string (Lowercase, Trim, NormalizeWhitespace,
+  // StringReplace, RegexReplace). A tokenizer gives no tokens for it. In a
+  // token sequence or an item list (NGram, StopWordsRemover, CountVectorizer,
+  // HashingVectorizer, Word2Vec, MultiLabelBinarizer, AssociationRules) it is
+  // skipped as the empty-string padding is. NormDiscrete and MapValues read
+  // it as a missing input: map_missing_to when present, otherwise a missing
+  // result. LabelBinarizer matches no class with it, so its row is all
+  // neg_label.
+  repeated int64 null_indices = 2;
 }
 
 // Wrapper for repeated bool values.
@@ -1403,7 +1406,7 @@ message TensorValue {
 //
 // Named fields may come from:
 //
-// - ModelSchema feature names exposed on a processed input or output value
+// - Feature names exposed by a processed matrix input (InputSpec.features)
 // - NodeOutput.field_names exposed by a node output
 //
 // NameRef selects at most one field. Selection of multiple fields, field
@@ -1905,7 +1908,7 @@ message CompositeNode {
 //
 // The graph namespace is populated in two stages:
 //
-// 1. ModelSchema preprocessing (if present)
+// 1. Inputs, read through their features (InputSpec.features), if any
 // 2. Node outputs
 //
 // Shape model:
@@ -2241,6 +2244,11 @@ message Tree {
   // The tensor should contain one threshold value per node in node index
   // order. Consumers use the value only for nodes whose split can be
   // represented by numeric compact split fields.
+  //
+  // Its dtype is the precision of the comparison: with FLOAT32 thresholds a
+  // feature value is rounded to float32 before it is compared (as
+  // scikit-learn's trees, XGBoost and CatBoost compare), with FLOAT64 ones it
+  // is compared as given.
   TensorValue split_threshold = 11;
 
   // Per-node compact split operator.
@@ -2741,12 +2749,6 @@ message GaussianMixtureClustering {
 // Class label semantics are taken from the corresponding Target.
 // SVM does not duplicate class_labels in the model body.
 message SVM {
-  enum MulticlassStrategy {
-    MULTICLASS_STRATEGY_UNSPECIFIED = 0;
-    ONE_VS_REST = 1;
-    ONE_VS_ONE = 2;
-  }
-
   // High-level task type of the SVM.
   //
   // Typical values:
@@ -2760,17 +2762,10 @@ message SVM {
   // parameters and outputs must align to that target order.
   TaskType task_type = 1;
 
-  // Multiclass decomposition strategy.
-  //
-  // Required when task_type is MULTICLASS.
-  // Must be absent or UNSPECIFIED for all other task types.
-  // Validators must reject models where multiclass_strategy is set
-  // for non-multiclass task types.
-  //
-  // ONE_VS_ONE multiclass is preferably expressed at the graph level
-  // using multiple binary SVM nodes with MajorityVote aggregation.
-  // ONE_VS_REST is the natural single-node representation.
-  optional MulticlassStrategy multiclass_strategy = 3;
+  // A multiclass SVM's decomposition follows from its parameters' layout: a
+  // row of coefficients per class is one-vs-rest (LinearSVM, and a KernelSVM
+  // without n_support); a KernelSVM with n_support over K > 2 classes holds
+  // libsvm's one-vs-one layout and predicts by the pairwise vote.
 
   // Variant-specific parameters.
   //
@@ -2802,23 +2797,21 @@ message LinearSVM {
   // the containing Node.inputs list.
   //
   // The semantic interpretation of the output is determined by the
-  // enclosing SVM.task_type and, for multiclass models,
-  // SVM.multiclass_strategy.
+  // enclosing SVM.task_type.
   //
   // Typical shapes:
   // - [num_features] for binary classification, regression, or anomaly detection
-  // - [num_classes, num_features] for ONE_VS_REST multiclass
+  // - [num_classes, num_features] for one-vs-rest multiclass
   //
-  // ONE_VS_ONE multiclass should not be expressed as a single LinearSVM node.
-  // Converters must decompose OvO into multiple binary LinearSVM nodes
-  // at the graph level using MajorityVote aggregation.
+  // One-vs-one is not expressed by a single LinearSVM node: a converter
+  // decomposes it into binary nodes at the graph level (MajorityVote).
   TensorValue coefficients = 1;
 
   // Optional intercept or bias tensor value.
   //
   // Typical shapes:
   // - [1] or scalar-like for binary classification, regression, or anomaly detection
-  // - [num_classes] for ONE_VS_REST multiclass layouts
+  // - [num_classes] for one-vs-rest multiclass layouts
   //
   // If absent, the intercept is treated as zero.
   optional TensorValue intercept = 2;
@@ -2867,12 +2860,11 @@ message KernelSVM {
   // Typical shapes:
   // - [total_support_vectors] for binary classification, regression,
   //   or anomaly detection
-  // - [n_classes, total_support_vectors] for ONE_VS_REST multiclass
-  //   where each row contains coefficients for one binary sub-model
-  //
-  // Note: libSVM internal layout uses [n_classes - 1, total_support_vectors]
-  // for OvO decomposition. Converters should not use this layout directly —
-  // express OvO at the graph level instead.
+  // - [n_classes, total_support_vectors] for one-vs-rest multiclass, each
+  //   row the coefficients of one binary sub-model
+  // - [n_classes - 1, total_support_vectors] for one-vs-one multiclass:
+  //   libsvm's layout (scikit-learn's SVC dual_coef_), with n_support set;
+  //   the prediction is the pairwise vote, as libsvm computes it
   TensorValue dual_coefficients = 3;
 
   // Optional intercept tensor value.
@@ -2912,6 +2904,10 @@ message KernelSVM {
   // Sum of all values must equal total_support_vectors (shape[0] of
   // support_vectors tensor).
   // If absent, support vectors are treated as unpartitioned.
+  //
+  // For a multiclass model it selects the decomposition: present, the model
+  // is one-vs-one in libsvm's layout (see dual_coefficients); absent,
+  // one-vs-rest.
   repeated int64 n_support = 8;
 
   // Optional Platt-scaling A tensor value for probability calibration.

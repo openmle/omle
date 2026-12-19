@@ -37,7 +37,7 @@ OMLE provides:
 - **Compact Protocol Buffers serialization**
 - **Embedded verification, warm-up, and sample data**
 - **Versioned operators and functions**
-- **Precision as part of the model**: a model declares the precision it computes in, and every conforming runtime computes exactly that
+- **Data and precision as part of the model**: a model declares the data it takes, and its graph the precision it computes in
 - **Cross-language inference**
 
 OMLE uses a hybrid representation combining a logical schema, an operator graph, and structured model definitions where preserving ML semantics matters.

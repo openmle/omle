@@ -28,7 +28,7 @@ from typing import Optional, Tuple
 # instead, leaving this alone.
 # The header of omle.proto ("// Format version: X") states the same value;
 # tests/test_version_policy.py keeps the two equal.
-FORMAT_VERSION = "0.2.0"
+FORMAT_VERSION = "0.6.0"
 
 
 def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
@@ -57,11 +57,11 @@ def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
 def is_supported_format(value: str) -> bool:
     """Whether a model declaring *value* is safe for this library to read.
 
-    The rule omle.proto states: the same MAJOR, and a MINOR no newer than this
-    library's. An older MINOR is read with its original meaning: where a later
-    MINOR changed what a field means, the document is upgraded on reading
-    (``omle._upgrade``), so it needs no warning. A newer MINOR may use fields
-    this library cannot see, and another MAJOR is not compatible.
+    The rule omle.proto states. Before 1.0 (MAJOR 0) every MINOR may renumber
+    fields, so only this library's MINOR is safe: reading another one can put
+    values in the wrong fields silently. From 1.0: the same MAJOR, and a MINOR
+    no newer than this library's; a newer MINOR may use fields this library
+    cannot see, and another MAJOR is not compatible.
 
     An empty version is accepted. Models built by hand and by the runtime's own
     tests carry no metadata at all, and refusing those would turn a missing
@@ -74,4 +74,6 @@ def is_supported_format(value: str) -> bool:
         return False
     cur = parse_format_version(FORMAT_VERSION)
     assert cur is not None, "FORMAT_VERSION must be parseable"
+    if cur[0] == 0:
+        return v[0] == 0 and v[1] == cur[1]
     return v[0] == cur[0] and v[1] <= cur[1]

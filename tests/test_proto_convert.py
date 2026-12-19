@@ -15,7 +15,6 @@ from omle import (
     Linear,
     MeasureLevel,
     ModelMetadata,
-    ModelSchema,
     NamespaceImport,
     Node,
     NodeInput,
@@ -74,26 +73,24 @@ def _print_proto_json(msg, label: str, enabled: bool) -> None:
 def _build_linear_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.2.0",
+            format_version="0.6.0",
             name="linear_iris",
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],
         ),
         operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
-        inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
-        outputs=[OutputSpec(name="y_pred", role=OutputRole.PREDICTION)],
-        model_schema=ModelSchema(
+        inputs=[InputSpec(
+            name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]),
             features=[
-                Feature(name="sl", source="X", index=0,
-                        type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
+                Feature(name="sl", index=0,
                         measure_level=MeasureLevel.CONTINUOUS),
-            ],
-            targets=[
-                Target(name="species", kind=TargetKind.MULTICLASS,
-                       class_labels=[Scalar.string(s) for s in
-                                     ("setosa", "versicolor", "virginica")])
-            ],
-        ),
+            ])],
+        outputs=[OutputSpec(name="y_pred", role=OutputRole.PREDICTION)],
+        targets=[
+            Target(name="species", kind=TargetKind.MULTICLASS,
+                   class_labels=[Scalar.string(s) for s in
+                                 ("setosa", "versicolor", "virginica")])
+        ],
         tensor_entries=[
             TensorEntry(id="coef", dense=Tensor(
                 name="coef",
@@ -138,7 +135,7 @@ def _build_tree_ensemble_model() -> OMLEModel:
     )
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.2.0",
+            format_version="0.6.0",
             name="tree_ensemble_model",
             producer="test",
         ),
@@ -165,7 +162,7 @@ def _build_tree_ensemble_model() -> OMLEModel:
 def _build_function_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.2.0",
+            format_version="0.6.0",
             name="function_model",
             producer="test",
         ),
@@ -198,7 +195,7 @@ def test_ir_to_proto_linear(proto_json):
     _print_proto_json(msg, "Linear model proto JSON", proto_json)
 
     assert msg.metadata.name == "linear_iris"
-    assert msg.metadata.format_version == "0.2.0"
+    assert msg.metadata.format_version == "0.6.0"
     assert len(msg.inputs) == 1
     assert msg.inputs[0].name == "X"
     assert len(msg.outputs) == 1
@@ -239,17 +236,16 @@ def test_ir_to_proto_functions(proto_json):
     assert fn.parameters[0].name == "x"
 
 
-def test_ir_to_proto_model_schema(proto_json):
+def test_ir_to_proto_features_and_targets(proto_json):
     model = _build_linear_model()
     msg = ir_to_proto(model)
-    _print_proto_json(msg, "Model schema proto JSON", proto_json)
+    _print_proto_json(msg, "Features and targets proto JSON", proto_json)
 
-    schema = msg.model_schema
-    assert len(schema.features) == 1
-    assert schema.features[0].name == "sl"
-    assert len(schema.targets) == 1
-    assert schema.targets[0].name == "species"
-    assert len(schema.targets[0].class_labels) == 3
+    assert len(msg.inputs[0].features) == 1
+    assert msg.inputs[0].features[0].name == "sl"
+    assert len(msg.targets) == 1
+    assert msg.targets[0].name == "species"
+    assert len(msg.targets[0].class_labels) == 3
 
 
 # ── ir_to_bytes ───────────────────────────────────────────────────────────────
@@ -303,7 +299,7 @@ def test_proto_roundtrip_metadata(proto_json):
     original = _build_linear_model()
     recovered = proto_to_ir(ir_to_proto(original))
 
-    assert recovered.metadata.format_version == "0.2.0"
+    assert recovered.metadata.format_version == "0.6.0"
     assert recovered.metadata.producer == "test"
     assert recovered.metadata.source_frameworks[0].name == "scikit-learn"
 
@@ -335,15 +331,13 @@ def test_proto_roundtrip_sparse_tensor_entry():
     assert entry.sparse.csr.float64_data == [1.5, -2.0, 4.0]
 
 
-def test_proto_roundtrip_model_schema(proto_json):
+def test_proto_roundtrip_features_and_targets(proto_json):
     original = _build_linear_model()
     recovered = proto_to_ir(ir_to_proto(original))
 
-    assert recovered.model_schema is not None
-    assert len(recovered.model_schema.features) == 1
-    assert recovered.model_schema.features[0].name == "sl"
-    assert len(recovered.model_schema.targets) == 1
-    labels = [s.string_value for s in recovered.model_schema.targets[0].class_labels]
+    assert [f.name for f in recovered.inputs[0].features] == ["sl"]
+    assert len(recovered.targets) == 1
+    labels = [s.string_value for s in recovered.targets[0].class_labels]
     assert labels == ["setosa", "versicolor", "virginica"]
 
 def test_int64_fields_survive_a_proto_roundtrip():
@@ -355,7 +349,7 @@ def test_int64_fields_survive_a_proto_roundtrip():
     TypeError: 'str' object cannot be interpreted as an integer.
     """
     model = OMLEModel(
-        metadata=ModelMetadata(format_version="0.2.0", name="int64"),
+        metadata=ModelMetadata(format_version="0.6.0", name="int64"),
         inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
         outputs=[OutputSpec(name="y", type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
                             role=OutputRole.PREDICTION)],
@@ -397,3 +391,17 @@ def test_gaussian_mixture_precisions_and_epsilon_round_trip():
     assert back.probability_epsilon == 2.220446049250313e-16
     assert back.precisions_cholesky is not None
     assert back.factorization == "EIGEN_PSEUDO_INVERSE"
+
+
+def test_null_strings_survive_proto_and_json():
+    """A null string (None) is not the empty string: StringList.null_indices."""
+    t = Tensor(name="s", type=TensorType(dtype=DataType.STRING, shape=[3]),
+               string_data=["a", None, ""])
+    model = OMLEModel(metadata=ModelMetadata(name="m"),
+                      tensor_entries=[TensorEntry(id="s", dense=t)])
+    msg = ir_to_proto(model)
+    assert list(msg.tensor_entries[0].dense.string_data.values) == ["a", "", ""]
+    assert list(msg.tensor_entries[0].dense.string_data.null_indices) == [1]
+    assert proto_to_ir(msg).tensor_entries[0].dense.string_data == ["a", None, ""]
+    assert (OMLEModel.from_dict(model.to_dict()).tensor_entries[0].dense.string_data
+            == ["a", None, ""])

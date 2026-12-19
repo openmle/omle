@@ -25,6 +25,20 @@ def _unwrap(d: dict, key: str) -> list:
     return list(val)
 
 
+def _strings(d: dict, key: str) -> list:
+    """A string list, its null strings (StringList.null_indices) as None.
+
+    IR JSON writes a null string as null in the list itself; proto JSON keeps
+    the values and lists the null positions beside them.
+    """
+    val = d.get(key)
+    values = _unwrap(d, key)
+    if isinstance(val, dict):
+        for i in ints_from_dict(list(val.get("null_indices", []))):
+            values[i] = None
+    return values
+
+
 @dataclass
 class Tensor:
     """Dense tensor value with typed payload storage.
@@ -40,7 +54,8 @@ class Tensor:
     float64_data: list[float] = field(default_factory=list)
     int32_data: list[int] = field(default_factory=list)
     int64_data: list[int] = field(default_factory=list)
-    string_data: list[str] = field(default_factory=list)
+    # None for a null (missing) string, distinct from "" (StringList.null_indices).
+    string_data: list[Optional[str]] = field(default_factory=list)
     bytes_data: list[bytes] = field(default_factory=list)
     bool_data: list[bool] = field(default_factory=list)
     attributes: dict[str, str] = field(default_factory=dict)
@@ -80,7 +95,7 @@ class Tensor:
             float64_data=_unwrap(d, "float64_data"),
             int32_data=_unwrap(d, "int32_data"),
             int64_data=ints_from_dict(_unwrap(d, "int64_data")),
-            string_data=_unwrap(d, "string_data"),
+            string_data=_strings(d, "string_data"),
             bytes_data=[base64.b64decode(b) for b in bytes_data_raw],
             bool_data=_unwrap(d, "bool_data"),
             attributes=dict(d.get("attributes", {})),
@@ -104,7 +119,7 @@ class CSRMatrix:
     float64_data: list[float] = field(default_factory=list)
     int32_data: list[int] = field(default_factory=list)
     int64_data: list[int] = field(default_factory=list)
-    string_data: list[str] = field(default_factory=list)
+    string_data: list[Optional[str]] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         d: dict = {}
@@ -132,7 +147,7 @@ class CSRMatrix:
             float64_data=_unwrap(d, "float64_data"),
             int32_data=_unwrap(d, "int32_data"),
             int64_data=ints_from_dict(_unwrap(d, "int64_data")),
-            string_data=_unwrap(d, "string_data"),
+            string_data=_strings(d, "string_data"),
         )
 
 

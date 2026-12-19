@@ -15,7 +15,6 @@ from .enums import (
     PostTransform,
     ScorePolarity,
     SVMKernelType,
-    SVMMulticlassStrategy,
     TaskType,
     TreeAggregation,
     TreeNodeKind,
@@ -381,7 +380,6 @@ class SVM:
 
     task_type: TaskType = TaskType.TASK_TYPE_UNSPECIFIED
     post_transform: PostTransform = PostTransform.POST_TRANSFORM_UNSPECIFIED
-    multiclass_strategy: Optional[SVMMulticlassStrategy] = None
     linear: Optional[LinearSVM] = None
     kernel: Optional[KernelSVM] = None
 
@@ -393,8 +391,6 @@ class SVM:
         return cls(
             task_type=enum_from_dict(TaskType, d.get("task_type")),
             post_transform=enum_from_dict(PostTransform, d.get("post_transform")),
-            multiclass_strategy=enum_from_dict(SVMMulticlassStrategy,
-                d.get("multiclass_strategy")) if "multiclass_strategy" in d else None,
             linear=LinearSVM.from_dict(d["linear"]) if "linear" in d else None,
             kernel=KernelSVM.from_dict(d["kernel"]) if "kernel" in d else None,
         )

@@ -113,7 +113,7 @@ def test_function_registry_resolve_unknown():
 
 def _base_model(**kwargs) -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.2.0", name="test"),
+        metadata=ModelMetadata(format_version="0.6.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=kwargs.pop("outputs", [OutputSpec(name="X", role=OutputRole.PREDICTION)]),
         **kwargs,
@@ -463,17 +463,27 @@ def _ohe_per_column_model(widths):
     )
 
 
-def test_ohe_one_output_per_column():
-    """Each output holds its own column's block, so none is as wide as all
-    the categories; their widths add up to them."""
+def test_ohe_one_output_per_column_is_an_error():
+    """Several logical columns give one output, their blocks side by side."""
     result = validate(_ohe_per_column_model([2, 3]))
-    assert result.is_valid, str(result)
-
-
-def test_ohe_per_column_widths_mismatch():
-    result = validate(_ohe_per_column_model([2, 2]))
     assert not result.is_valid
-    assert any("add up to len(categories)" in e.message for e in result.errors)
+    assert any("has 1 output; the node declares 2" in e.message for e in result.errors)
+
+
+def test_feature_operator_with_several_inputs_has_one_output():
+    """Imputer over two columns: one output holds both; two outputs are refused."""
+    def model(n_out):
+        return _base_model(
+            operator_imports=[NamespaceImport(namespace="omle.feature", version="0.3")],
+            nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
+                        inputs=[NodeInput(name="x0"), NodeInput(name="x1")],
+                        outputs=[NodeOutput(name=f"y{j}") for j in range(n_out)],
+                        attributes=[_attr("fill_value", f64=0.0)])],
+            outputs=[OutputSpec(name=f"y{j}") for j in range(n_out)],
+        )
+    assert validate(model(1)).is_valid, str(validate(model(1)))
+    assert any("Imputer" in e.message and "declares 2" in e.message
+               for e in validate(model(2)).errors)
 
 
 # ── Binarize operator ─────────────────────────────────────────────────────────

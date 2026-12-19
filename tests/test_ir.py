@@ -11,7 +11,6 @@ from omle import (
     Linear,
     MeasureLevel,
     ModelMetadata,
-    ModelSchema,
     NameRange,
     NamespaceImport,
     Node,
@@ -164,19 +163,17 @@ def test_name_range_expand_padded():
 def test_feature_roundtrip():
     f = Feature(
         name="age",
-        type=TensorType(dtype=DataType.FLOAT64, shape=[-1]),
         measure_level=MeasureLevel.CONTINUOUS,
-        source="X",
-        index=0,
+        index=2,
     )
     rt = Feature.from_dict(f.to_dict())
     assert rt.name == "age"
     assert rt.measure_level == MeasureLevel.CONTINUOUS
-    assert rt.source == "X"
+    assert rt.index == 2
 
 
 def test_feature_range():
-    f = Feature(range=NameRange(prefix="f", start=0, end=100), source="X")
+    f = Feature(range=NameRange(prefix="f", start=0, end=100))
     assert f.expand_names() == [f"f{i}" for i in range(100)]
 
 
@@ -254,33 +251,30 @@ def test_node_with_linear():
 def _build_sample_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.2.0",
+            format_version="0.6.0",
             name="sample",
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],
         ),
         operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
-        inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
+        inputs=[InputSpec(
+            name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]),
+            features=[
+                Feature(name="sepal_length", index=0,
+                        measure_level=MeasureLevel.CONTINUOUS),
+                Feature(name="sepal_width", index=1,
+                        measure_level=MeasureLevel.CONTINUOUS),
+            ])],
         outputs=[OutputSpec(
             name="y_pred",
             type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
             role=OutputRole.PREDICTION,
         )],
-        model_schema=ModelSchema(
-            features=[
-                Feature(name="sepal_length", source="X", index=0,
-                        type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
-                        measure_level=MeasureLevel.CONTINUOUS),
-                Feature(name="sepal_width", source="X", index=1,
-                        type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
-                        measure_level=MeasureLevel.CONTINUOUS),
-            ],
-            targets=[
-                Target(name="species", kind=TargetKind.MULTICLASS,
-                       class_labels=[Scalar.string("setosa"), Scalar.string("versicolor"),
-                                     Scalar.string("virginica")])
-            ],
-        ),
+        targets=[
+            Target(name="species", kind=TargetKind.MULTICLASS,
+                   class_labels=[Scalar.string("setosa"), Scalar.string("versicolor"),
+                                 Scalar.string("virginica")])
+        ],
         tensor_entries=[
             TensorEntry(id="coef", dense=Tensor(name="coef",
                 type=TensorType(dtype=DataType.FLOAT32, shape=[4]),
@@ -317,8 +311,9 @@ def test_model_to_dict_from_dict():
     assert rt.inputs[0].name == "X"
     assert len(rt.outputs) == 1
     assert rt.outputs[0].name == "y_pred"
-    assert rt.model_schema is not None
-    assert len(rt.model_schema.features) == 2
+    assert [f.name for f in rt.inputs[0].features] == ["sepal_length", "sepal_width"]
+    assert rt.inputs[0].column_names() == []      # columns 2 and 3 are unnamed
+    assert [t.name for t in rt.targets] == ["species"]
     assert len(rt.tensor_entries) == 2
     assert len(rt.nodes) == 1
     node = rt.nodes[0]

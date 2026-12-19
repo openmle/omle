@@ -175,7 +175,7 @@ _(none)_
 
 - Equivalent source operators: sklearn.svm.SVC/SVR/NuSVC/NuSVR/LinearSVC/LinearSVR; pyspark.ml.classification.LinearSVCModel; PMML SupportVectorMachineModel.
 - Coverage notes: exact for support vectors, dual coefficients and intercepts. Use the linear body for LinearSVC/LinearSVR and the kernel body for the kernel-based estimators. Probability output requires Platt scaling parameters prob_a and prob_b, which are present only when the source estimator was fitted with probability estimation enabled.
-- Lowering notes: set multiclass_strategy to match the source framework — sklearn SVC uses one-vs-one, LinearSVC uses one-vs-rest — because the decision-value layout differs between them.
+- Lowering notes: the multiclass decomposition follows from the parameters' layout — sklearn SVC's one-vs-one is a KernelSVM with n_support in libsvm's layout, LinearSVC's one-vs-rest a row of coefficients per class.
 - Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required.
 
 ---

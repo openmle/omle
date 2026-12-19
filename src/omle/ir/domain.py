@@ -49,8 +49,7 @@ class DomainValue:
     """One declared value inside a discrete domain."""
 
     value: Optional[Scalar] = None
-    original_value: Optional[Scalar] = None
-    display_name: str = ""
+    description: str = ""
     property: ValueProperty = ValueProperty.VALID
 
     def to_dict(self) -> dict:
@@ -60,8 +59,7 @@ class DomainValue:
     def from_dict(cls, d: dict) -> "DomainValue":
         return cls(
             value=Scalar.from_dict(d["value"]) if "value" in d else None,
-            original_value=Scalar.from_dict(d["original_value"]) if "original_value" in d else None,
-            display_name=d.get("display_name", ""),
+            description=d.get("description", ""),
             property=enum_from_dict(ValueProperty, d.get("property")),
         )
 

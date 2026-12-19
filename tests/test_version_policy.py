@@ -43,7 +43,7 @@ def test_format_version_is_wellformed():
 
 
 def test_metadata_default_comes_from_the_constant():
-    # Not merely equal to "0.2.0": equal to whatever the constant now says, so
+    # Not merely equal to "0.6.0": equal to whatever the constant now says, so
     # bumping the constant cannot leave the dataclass default behind.
     assert omle.ModelMetadata().format_version == FORMAT_VERSION
     assert omle.ModelMetadata.from_dict({}).format_version == FORMAT_VERSION
@@ -80,7 +80,7 @@ def test_schema_version_bump_is_deliberate():
     literal — failing here means either a genuine schema change, in which case
     update this line and the sibling constants it guards, or an accident.
     """
-    assert FORMAT_VERSION == "0.2.0"
+    assert FORMAT_VERSION == "0.6.0"
 
 
 def test_package_version_is_a_separate_axis():
@@ -135,15 +135,14 @@ def test_namespace_versions_match_the_registry_files():
 
 # ── The compatibility rule the proto documents ───────────────────────────────
 
-@pytest.mark.parametrize("version", ["0.2.0", "0.2", "0.2.9", "0.1.0", "0.0.1", ""])
+@pytest.mark.parametrize("version", ["0.6.0", "0.6", "0.6.9", ""])
 def test_supported_versions(version):
     assert is_supported_format(version)
 
 
-@pytest.mark.parametrize("version", ["0.3.0", "1.0.0", "2.0.0"])
+@pytest.mark.parametrize("version", ["0.5.0", "0.2.0", "0.1.0", "0.7.0", "1.0.0", "2.0.0"])
 def test_unsupported_versions(version):
-    # A newer MINOR may carry fields this library cannot see; another MAJOR is
-    # not compatible.
+    # Before 1.0 every MINOR may renumber fields: only this one is readable.
     assert not is_supported_format(version)
 
 
@@ -169,34 +168,19 @@ def _fv(kind, fv, **kw):
     return [x for x in getattr(res, kind) if "format_version" in str(x)]
 
 
-def test_unsupported_version_is_an_advisory_not_an_error():
-    """An unreadable schema version does not make the document invalid.
-
-    Whether a consumer can execute the model is settled at load time by its
-    verification cases. A static validator cannot run those, so it says what it
-    knows and leaves is_valid alone.
-    """
-    assert not _fv("errors", "0.3.0")
-    assert _fv("warnings", "0.3.0"), "a newer MINOR should be flagged while pre-1.0"
-    assert not _fv("warnings", "0.1.0"), "an older MINOR is read with its meaning"
-    assert _fv("warnings", "9.0.0"), "an unknown MAJOR should be flagged"
-    # The advisory must not change validity at all. Comparing the error lists
-    # for a supported and an unsupported version is the precise claim; asserting
-    # is_valid would instead depend on the rest of this stub model being sound.
-    assert ([str(e) for e in omle.validate(_model("0.3.0")).errors]
-            == [str(e) for e in omle.validate(_model(FORMAT_VERSION)).errors]), (
-        "the declared version must not add or remove validation errors"
-    )
+def test_another_minor_is_an_error_before_1_0():
+    """Its field numbers may differ: the document cannot be trusted at all."""
+    for fv in ("0.5.0", "0.7.0", "9.0.0"):
+        assert _fv("errors", fv), fv
 
 
-def test_verification_cases_silence_the_version_advisory():
-    """A model that can prove itself at load time is not second-guessed here."""
+def test_verification_cases_do_not_rescue_another_minor_before_1_0():
+    """They were decoded against the wrong field numbers too."""
     verif = ModelVerification(cases=[VerificationCase(
         inputs=[TensorRef(id="in")],
         expected_outputs=[TensorRef(id="out")],
     )])
-    assert not _fv("warnings", "0.3.0", verification=verif)
-    assert not _fv("errors", "0.3.0", verification=verif)
+    assert _fv("errors", "0.2.0", verification=verif)
 
 
 def test_malformed_and_missing_versions_stay_errors():
@@ -256,57 +240,7 @@ def test_docs_and_registries_do_not_restate_the_version():
     assert not hits, hits
 
 
-# ── Older documents keep their meaning ───────────────────────────────────────
-
-def _gmm_0_1(cov_type, covariances, k=2):
-    from omle.ir.bodies import Clustering, GaussianMixtureClustering
-    from omle.ir.enums import CovarianceType
-
-    def tv(values, shape):
-        return omle.TensorValue(tensor=omle.Tensor(
-            type=omle.TensorType(dtype=omle.DataType.FLOAT64, shape=shape),
-            float64_data=list(values)))
-    node = omle.Node(name="gmm", domain="omle.ml", op="Clustering",
-                     clustering=Clustering(gaussian_mixture=GaussianMixtureClustering(
-                         weights=tv([0.5] * k, [k]), means=tv([0.0] * (k * 2), [k, 2]),
-                         covariances=covariances, covariance_type=getattr(CovarianceType, cov_type))))
-    return omle.OMLEModel(metadata=omle.ModelMetadata(format_version="0.1.0", name="m"), nodes=[node])
-
-
-def test_upgrade_leaves_a_current_document_alone():
-    m = _gmm_0_1("FULL", None)
-    m.metadata.format_version = FORMAT_VERSION
-    assert omle.upgrade_model(m) is m
-
-
-def test_upgrade_0_1_full_mixture_moves_the_precision_factors():
-    """0.1 files held the precision Cholesky factors in covariances."""
-    factors = omle.TensorValue(tensor_ref=TensorRef(id="prec"))
-    m = _gmm_0_1("FULL", factors)
-    up = omle.upgrade_model(m)
-    gm = up.nodes[0].clustering.gaussian_mixture
-    assert gm.precisions_cholesky == factors and gm.covariances is None
-    assert m.nodes[0].clustering.gaussian_mixture.covariances == factors, "input unchanged"
-    assert up.metadata.format_version == "0.1.0", "still declares its version"
-
-
-def test_upgrade_0_1_spherical_mixture_untiles_the_variances():
-    tiled = omle.TensorValue(tensor=omle.Tensor(
-        type=omle.TensorType(dtype=omle.DataType.FLOAT64, shape=[2, 2]),
-        float64_data=[3.0, 3.0, 5.0, 5.0]))
-    gm = omle.upgrade_model(_gmm_0_1("SPHERICAL", tiled)).nodes[0].clustering.gaussian_mixture
-    assert gm.covariances.tensor.float64_data == [3.0, 5.0]
-    assert gm.covariances.tensor.type.shape == [2]
-
-
-def test_upgrade_0_1_hashing_gets_the_0_1_hash():
-    node = omle.Node(name="h", domain="omle.text", op="HashingVectorizer",
-                     attributes=[omle.Attribute(name="num_features", i=16)])
-    m = omle.OMLEModel(metadata=omle.ModelMetadata(format_version="0.1.0", name="m"), nodes=[node])
-    attrs = {a.name: a for a in omle.upgrade_model(m).nodes[0].attributes}
-    assert (attrs["hash_function"].s, attrs["seed"].i, attrs["index_rule"].s) == (
-        "murmurhash3", 42, "non_negative_mod")
-
+# ── Required attributes ──────────────────────────────────────────────────────
 
 def _hashing_model(version):
     node = omle.Node(name="h", domain="omle.text", op="HashingVectorizer",
@@ -321,10 +255,6 @@ def _hashing_model(version):
         outputs=[omle.OutputSpec(name="y")], nodes=[node])
 
 
-def test_a_0_1_document_validates_as_its_upgraded_form():
-    """hash_function became required in 0.2; a 0.1 model without it is valid
-    (it means the 0.1 hash), and a current one without it is not."""
-    old = omle.validate(_hashing_model("0.1.0"))
-    assert old.is_valid and not old.warnings, (old.errors, old.warnings)
+def test_hashing_vectorizer_needs_its_hash_function():
     cur = omle.validate(_hashing_model(FORMAT_VERSION))
     assert any("hash_function" in str(e) for e in cur.errors)

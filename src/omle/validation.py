@@ -34,7 +34,6 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ._format import FORMAT_VERSION, is_supported_format, parse_format_version
-from ._upgrade import upgrade_model
 from .ir.enums import OutputRole, TargetKind
 from .ir.expression import Apply, Expression
 from .ir.function import DefineFunction
@@ -96,9 +95,6 @@ class ModelValidator:
         """
         result = ValidationResult()
         self._check_metadata(model, result)
-        # An older MINOR is checked as its current-format equivalent: what a
-        # later MINOR reads differently is rewritten, the rest is unchanged.
-        model = upgrade_model(model)
         self._check_inputs(model, result)
         self._check_name_ranges(model, result)
         self._check_features(model, result)
@@ -143,6 +139,13 @@ class ModelValidator:
         elif parse_format_version(fv) is None:
             r.error("metadata.format_version",
                     f"format_version {fv!r} is not a MAJOR.MINOR.PATCH version")
+        elif not is_supported_format(fv) and parse_format_version(FORMAT_VERSION)[0] == 0:
+            # Before 1.0 another MINOR may have renumbered fields: this document
+            # was decoded against the wrong field numbers, so nothing else
+            # about it can be trusted, verification cases included.
+            r.error("metadata.format_version",
+                    f"format_version {fv} is not {FORMAT_VERSION}: before 1.0 a "
+                    f"consumer reads only its own MINOR")
         elif not is_supported_format(fv) and not model.verification:
             # An advisory, not an error, and only when the model carries nothing
             # that could settle the question. A model with verification cases
@@ -184,12 +187,10 @@ class ModelValidator:
             r.error(path, f"NameRange.width must be >= 0, got {nr.width}")
 
     def _check_name_ranges(self, model: OMLEModel, r: ValidationResult) -> None:
-        if model.model_schema:
-            for i, feat in enumerate(model.model_schema.features):
+        for i, spec in enumerate(model.inputs):
+            for j, feat in enumerate(spec.features):
                 if feat.range is not None:
-                    self._check_name_range(
-                        feat.range, f"model_schema.features[{i}].range", r
-                    )
+                    self._check_name_range(feat.range, f"inputs[{i}].features[{j}].range", r)
         for i, node in enumerate(model.nodes):
             for j, inp in enumerate(node.inputs):
                 if inp.range is not None:
@@ -200,26 +201,40 @@ class ModelValidator:
     # ── features ──────────────────────────────────────────────────────────────
 
     def _check_features(self, model: OMLEModel, r: ValidationResult) -> None:
-        if not model.model_schema:
-            return
-        input_names = {spec.name for spec in model.inputs}
-        seen_feature_names: set[str] = set()
-
-        for i, feat in enumerate(model.model_schema.features):
-            expanded = feat.expand_names()
-            if not expanded:
-                r.error(f"model_schema.features[{i}]", "Feature has no name or range set")
-                continue
-
-            for nm in expanded:
-                if nm in seen_feature_names:
-                    r.error(f"model_schema.features[{i}]",
-                            f"Duplicate feature name: {nm!r}")
-                seen_feature_names.add(nm)
-
-            if feat.source and feat.source not in input_names:
-                r.error(f"model_schema.features[{i}].source",
-                        f"Source {feat.source!r} does not match any InputSpec name")
+        """Rules 4.1-4.3 (an input's features) and 4.6 (target names)."""
+        for i, spec in enumerate(model.inputs):
+            shape = spec.type.shape if spec.type is not None else []
+            column = len(shape) <= 1
+            width = shape[-1] if not column else 1
+            if column and len(spec.features) > 1:
+                r.error(f"inputs[{i}].features",
+                        f"An [N] input has at most one feature, got {len(spec.features)}")
+            seen: set[str] = set()
+            for j, feat in enumerate(spec.features):
+                path = f"inputs[{i}].features[{j}]"
+                if column:
+                    if feat.range is not None or feat.name:
+                        r.error(path, f"The feature of [N] input {spec.name!r} sets no "
+                                      "name or range: its name is the input's")
+                    continue
+                expanded = feat.expand_names()
+                if not expanded:
+                    r.error(path, "Feature has no name or range set")
+                    continue
+                for nm in expanded:
+                    if nm in seen:
+                        r.error(path, f"Duplicate feature name: {nm!r}")
+                    seen.add(nm)
+                if width > 0 and not (0 <= feat.index
+                                      and feat.index + len(expanded) <= width):
+                    r.error(f"{path}.index",
+                            f"Feature columns {feat.index}..{feat.index + len(expanded) - 1} "
+                            f"fall outside input {spec.name!r}'s {width} columns")
+        seen_targets: set[str] = set()
+        for i, tgt in enumerate(model.targets):
+            if tgt.name in seen_targets:
+                r.error(f"targets[{i}].name", f"Duplicate target name: {tgt.name!r}")
+            seen_targets.add(tgt.name)
 
     # ── outputs ───────────────────────────────────────────────────────────────
 
@@ -229,10 +244,7 @@ class ModelValidator:
             for out in node.outputs:
                 resolvable.add(out.name)
 
-        target_map = {}
-        if model.model_schema:
-            for tgt in model.model_schema.targets:
-                target_map[tgt.name] = tgt
+        target_map = {tgt.name: tgt for tgt in model.targets}
 
         seen_output_names: set[str] = set()
         for i, spec in enumerate(model.outputs):
@@ -672,6 +684,16 @@ class ModelValidator:
                     f"enum value; expected one of {attr_def.enum_values}",
                 )
 
+        # No more outputs than the operator declares (unless one is variadic).
+        # An omle.feature operator given several inputs still writes one output.
+        if op_def.max_outputs is not None and len(node.outputs) > op_def.max_outputs:
+            r.error(
+                path,
+                f"Operator {node.op!r} has {op_def.max_outputs} output"
+                f"{'' if op_def.max_outputs == 1 else 's'}; the node declares "
+                f"{len(node.outputs)}",
+            )
+
         # Structured operators: correct body field must be set
         if op_def.kind == "structured" and op_def.body_type:
             expected_field = self._BODY_TYPE_TO_FIELD.get(op_def.body_type)
@@ -730,26 +752,18 @@ class ModelValidator:
                     if entry.dense is not None and entry.dense.string_data is not None:
                         k = len(entry.dense.string_data)
             if k is not None:
-                # ys is either one output holding every column's indicator
-                # block, as wide as all the categories, or one output per
-                # logical input column holding that column's block, so the
-                # widths add up to the categories instead. Checked only when
-                # every output declares a matrix shape with a known width.
-                widths = [out.type.shape[-1] if out.type and len(out.type.shape) >= 2
-                          else None for out in node.outputs]
-                if widths and all(w is not None and w >= 0 for w in widths):
-                    if len(widths) == 1 and widths[0] != k:
-                        r.error(
-                            path,
-                            f"OneHotEncoder: output last dimension ({widths[0]}) "
-                            f"must equal len(categories) ({k})",
-                        )
-                    elif len(widths) > 1 and sum(widths) != k:
-                        r.error(
-                            path,
-                            f"OneHotEncoder: the outputs' last dimensions {widths} "
-                            f"must add up to len(categories) ({k})",
-                        )
+                # y holds every column's indicator block side by side, so it
+                # is as wide as all the categories. Checked only when it
+                # declares a matrix shape with a known width.
+                out = node.outputs[0] if len(node.outputs) == 1 else None
+                width = (out.type.shape[-1] if out is not None and out.type
+                         and len(out.type.shape) >= 2 else None)
+                if width is not None and width >= 0 and width != k:
+                    r.error(
+                        path,
+                        f"OneHotEncoder: output last dimension ({width}) "
+                        f"must equal len(categories) ({k})",
+                    )
 
     # ── registry: expression / function checks ────────────────────────────────
 
