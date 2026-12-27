@@ -361,9 +361,10 @@ k-nearest or radius-neighbors classifier or regressor.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `prediction` | derived_from_knn_targets | column | derived_from_knn_targets | PREDICTION |
+| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | derived_from_knn_targets | column | derived_from_knn_targets | PREDICTION |  |
+| `probability` | float32_or_float64 | matrix(n_rows=N,n_cols=num_classes) | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -412,6 +413,7 @@ k-nearest or radius-neighbors classifier or regressor.
 - Neighbours are ordered by distance, a tie by training row; k_neighbors takes the first n_neighbors, radius those within radius.
 - weights = distance weighs each neighbour 1 / d, except that when any neighbour of a row is at distance 0 those neighbours weigh 1 and the others 0 (scikit-learn's rule). Regression is the weighted mean of the targets (the plain mean for uniform weights); classification the class of the largest total weight, a tie going to the smaller class index, with the probabilities each class's share of the weight.
 - A row with no neighbour (radius mode): a classifier with outlier_label predicts that class (probability 1 for it); otherwise empty_neighbor_policy = default_value gives default_target and error is an error.
+- A classifier may declare a second output, probability: those class probabilities, [N, K] in the order of the class labels. A regressor has no probability output.
 
 ### Converter Notes
 
