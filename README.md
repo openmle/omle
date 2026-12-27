@@ -18,8 +18,8 @@ statsmodels ──┤                         ├─► Java / Scala
 XGBoost ──────┤                         ├─► Spark
 LightGBM ─────┼──► OMLE (.omle) ────────┼─► JavaScript
 CatBoost ─────┤                         ├─► REST / gRPC
-mlxtend ──────┤                         ├─► Model Viewer / Inference Playback
-... ──────────┘                         └─► ...
+... ──────────┘                         ├─► Model Viewer / Inference Playback
+                                        └─► ...
 ```
 
 ## Why OMLE?
@@ -177,7 +177,6 @@ Model conversion is provided by [`omle-convert`](https://github.com/openmle/omle
 | XGBoost | 5 scikit-learn wrappers, `Booster`, JSON | Random-forest and ranking models; categorical features |
 | LightGBM | 3 scikit-learn wrappers, `Booster`, text | Ranking models; categorical features |
 | CatBoost | 3 model classes, CBM and JSON | Categorical features: one-hot splits and CTRs, over feature combinations |
-| mlxtend | Association rules | From `apriori`, `fpgrowth` or `fpmax`, through `association_rules` |
 
 Support continues to expand as OMLE evolves toward v1.
 
