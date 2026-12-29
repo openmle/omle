@@ -241,7 +241,7 @@ def test_normalizer_valid_norm_enum():
 
 def test_ml_linear_missing_body():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.3")],
         nodes=[Node(name="clf", domain="omle.ml", op="Linear",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")])],
@@ -254,7 +254,7 @@ def test_ml_linear_missing_body():
 
 def test_ml_linear_with_body_passes():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.3")],
         nodes=[Node(name="clf", domain="omle.ml", op="Linear",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
@@ -267,7 +267,7 @@ def test_ml_linear_with_body_passes():
 
 def test_ml_tree_ensemble_missing_body():
     model = _base_model(
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.3")],
         nodes=[Node(name="te", domain="omle.ml", op="TreeEnsemble",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")])],
@@ -484,6 +484,38 @@ def test_feature_operator_with_several_inputs_has_one_output():
     assert validate(model(1)).is_valid, str(validate(model(1)))
     assert any("Imputer" in e.message and "declares 2" in e.message
                for e in validate(model(2)).errors)
+
+
+def test_a_node_gives_every_required_output():
+    """Rule 17.7: an Imputer's one output is required, so a node without it is
+    refused; one with it is valid."""
+    def model(n_out):
+        return _base_model(
+            operator_imports=[NamespaceImport(namespace="omle.feature", version="0.3")],
+            nodes=[Node(name="imp", domain="omle.feature", op="Imputer",
+                        inputs=[NodeInput(name="x0")],
+                        outputs=[NodeOutput(name=f"y{j}") for j in range(n_out)],
+                        attributes=[_attr("fill_value", f64=0.0)])],
+            outputs=[OutputSpec(name=f"y{j}") for j in range(n_out)] or [OutputSpec(name="x0")],
+        )
+    assert validate(model(1)).is_valid, str(validate(model(1)))
+    assert any("requires 1 output; the node declares 0" in e.message
+               for e in validate(model(0)).errors)
+
+
+def test_optional_outputs_set_the_output_count_range():
+    """An output marked required: false may be left out: a regressor gives no
+    probability, and an SVM gives probability or score, not both."""
+    from omle.registry import load_operator_registry
+    reg = load_operator_registry()
+    for op in ("Tree", "TreeEnsemble", "NeuralNetwork", "NaiveBayes", "KNN", "Clustering"):
+        d = reg.get("omle.ml", op)
+        assert (d.min_outputs, d.max_outputs) == (1, 2), op
+    # A classifier with probabilities or, without them, its decision values.
+    for op in ("SVM", "Linear"):
+        d = reg.get("omle.ml", op)
+        assert (d.min_outputs, d.max_outputs) == (1, 3), op
+    assert reg.get("omle.ml", "AnomalyDetection").min_outputs == 3
 
 
 # ── Binarize operator ─────────────────────────────────────────────────────────
@@ -824,16 +856,80 @@ def test_variadic_function_many_args():
     assert result.is_valid, str(result)
 
 
-def test_function_no_import_skips_check():
-    """Without function_imports, unrecognised function names are allowed."""
-    model = _base_model(
+def _no_imports(*nodes, functions=()):
+    return _base_model(
         operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
-        # no function_imports
-        nodes=[_expr_node("my_custom_func", 2)],
-        outputs=[OutputSpec(name="y")],
+        nodes=list(nodes), functions=list(functions), outputs=[OutputSpec(name="y")],
     )
-    result = validate(model)
-    assert result.is_valid, str(result)
+
+
+def test_a_function_call_needs_its_namespace_imported():
+    """Rule 2.2: a model calling omle.functions declares it in function_imports.
+    A qualified name used to resolve without the import, and a model with no
+    imports went unchecked: the Spark converter wrote such models."""
+    errors = validate(_no_imports(_expr_node("omle.functions.add", 2))).errors
+    assert any("'omle.functions'" in e.message and "function_imports" in e.message
+               for e in errors), errors
+    # Unqualified, a name resolves only in an imported namespace.
+    assert not validate(_no_imports(_expr_node("add", 2))).is_valid
+    assert not validate(_no_imports(_expr_node("my_custom_func", 2))).is_valid
+    imported = _no_imports(_expr_node("omle.functions.add", 2))
+    imported.function_imports = [NamespaceImport(namespace="omle.functions", version="0.2")]
+    assert validate(imported).is_valid, str(validate(imported))
+
+
+def test_own_and_vendor_functions_need_no_import():
+    """A function the model defines needs no import; a vendor namespace the
+    registry does not know is not checked, as for operators."""
+    own = DefineFunction(name="my_fn", parameters=[
+        FunctionParameter(name="x", data_type=DataType.FLOAT64)],
+        body=Expression.from_ref("x"))
+    assert validate(_no_imports(_expr_node("my_fn", 1), functions=[own])).is_valid
+    assert validate(_no_imports(_expr_node("acme.functions.score", 2))).is_valid
+
+
+def test_function_imports_are_checked_inside_composites():
+    """A Derive inside a composite is checked like one at the top level."""
+    from omle import CompositeNode, NameAlias
+    inner = _expr_node("omle.functions.add", 2)
+    outer = Node(name="block", domain="omle.core", op="Composite",
+                 inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")],
+                 composite=CompositeNode(input_aliases=[NameAlias(from_name="X", to_name="X")],
+                                         nodes=[inner],
+                                         output_aliases=[NameAlias(from_name="y", to_name="y")]))
+    errors = validate(_no_imports(outer)).errors
+    assert any("composite" in e.path and "function_imports" in e.message for e in errors), errors
+
+
+def test_operators_are_checked_inside_composites():
+    """A node inside a composite is checked against the registry like one at
+    the top level: its operator must exist, with the attributes it requires."""
+    from omle import CompositeNode, NameAlias
+
+    def block(*inner):
+        return Node(name="block", domain="omle.core", op="Composite",
+                    inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")],
+                    composite=CompositeNode(
+                        input_aliases=[NameAlias(from_name="X", to_name="X")],
+                        nodes=list(inner),
+                        output_aliases=[NameAlias(from_name="y", to_name="y")]))
+
+    def errors(outer):
+        return validate(_base_model(
+            operator_imports=[NamespaceImport(namespace="omle.core", version="0.3")],
+            function_imports=[NamespaceImport(namespace="omle.functions", version="0.2")],
+            nodes=[outer], outputs=[OutputSpec(name="y")])).errors
+
+    unknown = Node(name="n", domain="omle.core", op="Nope",
+                   inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")])
+    assert [(e.path, e.message) for e in errors(block(unknown))] == [
+        ("nodes[0].composite.nodes[0].op", "Unknown operator 'Nope' in namespace 'omle.core'")]
+
+    no_expr = Node(name="d", domain="omle.core", op="Derive",
+                   inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")])
+    assert any(e.path.startswith("nodes[0].composite.nodes[0]") and "'expr'" in e.message
+               for e in errors(block(no_expr))), errors(block(no_expr))
+    assert errors(block(_expr_node("omle.functions.add", 2))) == []
 
 
 # ── map_values pairs check ────────────────────────────────────────────────────
@@ -926,3 +1022,28 @@ def test_function_body_valid_call():
     )
     result = validate(model)
     assert result.is_valid, str(result)
+
+
+# ── Cast: one output per input (omle.core 0.4) ───────────────────────────────
+
+def _cast_model(n_in: int, n_out: int):
+    from omle import DataType, TensorType
+    return OMLEModel(
+        metadata=ModelMetadata(format_version="0.6.1", name="test"),
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.4")],
+        inputs=[InputSpec(name=f"x{k}", type=TensorType(dtype=DataType.FLOAT32, shape=[-1]))
+                for k in range(n_in)],
+        nodes=[Node(name="cast", domain="omle.core", op="Cast",
+                    inputs=[NodeInput(name=f"x{k}") for k in range(n_in)],
+                    outputs=[NodeOutput(name=f"y{k}") for k in range(n_out)],
+                    attributes=[_attr("output_dtype", s="FLOAT64")])],
+        outputs=[OutputSpec(name=f"y{k}") for k in range(n_out)],
+    )
+
+
+def test_cast_has_one_output_per_input():
+    for n in (1, 3):
+        assert validate(_cast_model(n, n)).errors == []
+    for n_in, n_out in ((3, 2), (1, 2)):
+        errors = validate(_cast_model(n_in, n_out)).errors
+        assert any("Cast: one output per input" in e.message for e in errors), errors

@@ -6,7 +6,7 @@ package omle;
 // OMLE: Open Machine Learning Exchange
 // ============================================================
 //
-// Format version: 0.6.0
+// Format version: 0.6.2
 //
 // This is the one place the format version is written in this file; every
 // "this version" below means it. Producers record it in
@@ -561,16 +561,16 @@ enum OutputRole {
 // - Output bindings
 // - Expression literals
 //
-// Numeric values may be widened here for schema simplicity.
+// A floating-point literal keeps its own precision (see below).
 message Scalar {
   // Canonical scalar literal.
   //
-  // Numeric values may be widened when represented here:
-  // - Integer values are represented as int64
-  // - Floating-point values are represented as float32 or float64
-  //
-  // Consumers should coerce the literal to the target field or tensor type
-  // when applying the value in context.
+  // - Integer values are represented as int64. An integer literal sets no
+  //   precision: it takes the type of the operands it meets.
+  // - A floating-point literal is FLOAT32 (float_value) or FLOAT64
+  //   (double_value), and sets the precision of the operation it takes part
+  //   in: the operation's other operands are widened or narrowed to it
+  //   (the widest literal decides when there are several).
   oneof value {
     // Boolean scalar value.
     bool bool_value = 1;
@@ -610,10 +610,12 @@ message InputSpec {
   // A consumer converts supplied data to this dtype before evaluation,
   // widening or narrowing it, so the caller's array dtype never changes the
   // result. The precision the model then computes in is the graph's: each
-  // operator's output type follows its type rule, structured models compute
-  // at the precision of their parameters where the operator says so (a tree
-  // with FLOAT32 split thresholds compares its inputs as float32), and a
-  // Cast node narrows or widens a value where the source framework does.
+  // floating-point constant (a tensor, a floating-point attribute, an
+  // expression literal) sets the precision of the arithmetic it takes part
+  // in, widening or narrowing the values it meets (a tree with FLOAT32 split
+  // thresholds compares its inputs as float32, a scaler with FLOAT64 means
+  // scales float32 data in float64). An operation without one follows its
+  // operands. A Cast node marks a change of type no constant expresses.
   TensorType type = 2;
 
   // Human-readable description of the input.
@@ -2139,6 +2141,27 @@ enum PostTransform {
 
   // Inverse of the log-log link: exp(-exp(-x)).
   LOGLOG = 10;
+
+  // Sigmoid per output, normalized across outputs: a one-vs-rest
+  // classifier's probabilities, as scikit-learn's SGDClassifier(loss=
+  // "log_loss") gives them for K > 2 classes.
+  //
+  //   p_k = sigmoid(s_k) / sum_j sigmoid(s_j)
+  //
+  // With one score s it is the binary [1 - p, p], p = sigmoid(s), as
+  // SIGMOID_BINARY.
+  SIGMOID_NORMALIZED = 11;
+
+  // Modified Huber probabilities, normalized across outputs, as
+  // scikit-learn's SGDClassifier(loss="modified_huber") gives them.
+  //
+  //   q_k = (clip(s_k, -1, 1) + 1) / 2
+  //   p_k = q_k / sum_j q_j, or 1 / K for every k when sum_j q_j = 0
+  //
+  // With one score s it is the binary [1 - q, q]. The predicted class is
+  // the one with the largest score s_k, not the largest p_k: clipping makes
+  // the p_k tie wherever several scores are 1 or more.
+  MODIFIED_HUBER = 12;
 }
 
 // Flat-array tree representation.
@@ -2248,7 +2271,8 @@ message Tree {
   // Its dtype is the precision of the comparison: with FLOAT32 thresholds a
   // feature value is rounded to float32 before it is compared (as
   // scikit-learn's trees, XGBoost and CatBoost compare), with FLOAT64 ones it
-  // is compared as given.
+  // is widened to float64, as every constant sets the precision of the
+  // arithmetic it takes part in.
   TensorValue split_threshold = 11;
 
   // Per-node compact split operator.

@@ -78,7 +78,7 @@ def _build_linear_model() -> OMLEModel:
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],
         ),
-        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.2")],
+        operator_imports=[NamespaceImport(namespace="omle.ml", version="0.3")],
         inputs=[InputSpec(
             name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]),
             features=[

@@ -124,8 +124,10 @@ class ModelValidator:
                 imported_fn_ns = [imp.namespace for imp in model.function_imports]
                 self._check_operator_imports(model, op_reg, result)
                 tensor_entry_map = {e.id: e for e in model.tensor_entries if e.id}
-                for i, node in enumerate(model.nodes):
-                    self._check_node_registry(node, i, op_reg, result, tensor_entry_map)
+                # Composite nodes too: their operators are registry operators.
+                for node_path, node in self._walk_nodes(model.nodes):
+                    self._check_node_registry(node, node_path, op_reg, result,
+                                              tensor_entry_map)
                 self._check_expressions_registry(model, fn_reg, imported_fn_ns, result)
 
         return result
@@ -621,15 +623,26 @@ class ModelValidator:
 
     # ── registry: operator imports ────────────────────────────────────────────
 
+    @staticmethod
+    def _walk_nodes(nodes, path: str = "nodes"):
+        """(path, node) for every node, those inside composites included."""
+        for i, node in enumerate(nodes or []):
+            p = f"{path}[{i}]"
+            yield p, node
+            if node.composite is not None:
+                yield from ModelValidator._walk_nodes(node.composite.nodes,
+                                                      f"{p}.composite.nodes")
+
     def _check_operator_imports(self, model: OMLEModel, op_reg, r: ValidationResult) -> None:
-        """Warn if a node uses a standard namespace not declared in operator_imports."""
+        """A node in a standard namespace, in a composite too, needs that
+        namespace declared in operator_imports."""
         declared = {imp.namespace for imp in model.operator_imports}
-        for i, node in enumerate(model.nodes):
+        for path, node in self._walk_nodes(model.nodes):
             if not node.domain:
                 continue
             if op_reg.known_namespace(node.domain) and node.domain not in declared:
                 r.error(
-                    f"nodes[{i}].domain",
+                    f"{path}.domain",
                     f"Node {node.name!r} uses namespace {node.domain!r} "
                     "which is not declared in operator_imports",
                 )
@@ -645,7 +658,7 @@ class ModelValidator:
         "clustering": "clustering",
     }
 
-    def _check_node_registry(self, node: Node, node_idx: int,
+    def _check_node_registry(self, node: Node, node_path: str,
                               op_reg, r: ValidationResult,
                               tensor_entry_map: dict | None = None) -> None:
         if not node.domain or not node.op:
@@ -656,12 +669,12 @@ class ModelValidator:
         op_def = op_reg.get(node.domain, node.op)
         if op_def is None:
             r.error(
-                f"nodes[{node_idx}].op",
+                f"{node_path}.op",
                 f"Unknown operator {node.op!r} in namespace {node.domain!r}",
             )
             return
 
-        path = f"nodes[{node_idx}]({node.name!r})"
+        path = f"{node_path}({node.name!r})"
         attr_map = {a.name: a for a in node.attributes}
 
         # Required attributes present
@@ -693,6 +706,14 @@ class ModelValidator:
                 f"{'' if op_def.max_outputs == 1 else 's'}; the node declares "
                 f"{len(node.outputs)}",
             )
+        # No fewer than its required outputs (rule 17.7).
+        if len(node.outputs) < op_def.min_outputs:
+            r.error(
+                path,
+                f"Operator {node.op!r} requires {op_def.min_outputs} output"
+                f"{'' if op_def.min_outputs == 1 else 's'}; the node declares "
+                f"{len(node.outputs)}",
+            )
 
         # Structured operators: correct body field must be set
         if op_def.kind == "structured" and op_def.body_type:
@@ -705,15 +726,15 @@ class ModelValidator:
                 )
 
         # Operator-specific rules
-        self._check_node_op_specific(node, node_idx, op_def, attr_map, r,
+        self._check_node_op_specific(node, node_path, op_def, attr_map, r,
                                      tensor_entry_map or {})
 
-    def _check_node_op_specific(self, node: Node, node_idx: int,
+    def _check_node_op_specific(self, node: Node, node_path: str,
                                  op_def, attr_map: dict, r: ValidationResult,
                                  tensor_entry_map: dict | None = None) -> None:
         if tensor_entry_map is None:
             tensor_entry_map = {}
-        path = f"nodes[{node_idx}]({node.name!r})"
+        path = f"{node_path}({node.name!r})"
 
         if op_def.name == "Split":
             sections_attr = attr_map.get("sections")
@@ -731,6 +752,19 @@ class ModelValidator:
                         f"Split: number of outputs ({n_out}) must equal "
                         f"len(sections) ({len(sections)})",
                     )
+
+        elif op_def.name == "Cast" and node.domain == "omle.core":
+            # One output per input, in order (omle.core 0.4). A NameRange
+            # input names end - start inputs.
+            n_in = sum(max(i.range.end - i.range.start, 0) if i.range is not None else 1
+                       for i in node.inputs)
+            if len(node.outputs) != n_in:
+                r.error(
+                    path,
+                    f"Cast: one output per input; the node has {n_in} input"
+                    f"{'' if n_in == 1 else 's'} and {len(node.outputs)} output"
+                    f"{'' if len(node.outputs) == 1 else 's'}",
+                )
 
         elif op_def.name == "Imputer":
             has_fill_value = "fill_value" in attr_map
@@ -773,13 +807,15 @@ class ModelValidator:
         """Walk all expressions in the model and validate function references."""
 
         # Expressions appear in:
-        #   1. Node attributes of type "expression"
+        #   1. Node attributes of type "expression", in composites too
         #   2. DefineFunction bodies
-        for i, node in enumerate(model.nodes):
+        # A call to one of the model's own functions needs no import (rule 2.2).
+        self._local_fns = {fn.name for fn in model.functions}
+        for path, node in self._walk_nodes(model.nodes):
             for attr in node.attributes:
                 if attr.expr is not None:
                     self._check_expression(
-                        attr.expr, f"nodes[{i}]({node.name!r}).attrs[{attr.name!r}]",
+                        attr.expr, f"{path}({node.name!r}).attrs[{attr.name!r}]",
                         fn_reg, imported_fn_ns, r,
                     )
 
@@ -801,13 +837,28 @@ class ModelValidator:
                      fn_reg, imported_fn_ns: list[str],
                      r: ValidationResult) -> None:
         fn_name = apply.function
+        local = fn_name in getattr(self, "_local_fns", set())
 
-        # Only validate against the registry when there are function imports
-        # OR when the name is unambiguously from a known namespace.
+        # Rule 2.2: the namespace of every function called must be imported,
+        # unless the model defines the function. A qualified name used to
+        # resolve whatever was imported, and with no imports nothing was
+        # checked, so a model could call omle.functions without importing it.
+        qualified_ns = next((fn_name.rsplit(sep, 1)[0] for sep in (".", "/")
+                             if sep in fn_name), None)
         fn_def = fn_reg.resolve(fn_name, imported_fn_ns)
 
-        if imported_fn_ns and fn_def is None:
-            # There are declared function namespaces but the name didn't resolve.
+        if local:
+            fn_def = None
+        elif qualified_ns is not None and qualified_ns in fn_reg.namespaces:
+            if qualified_ns not in imported_fn_ns:
+                r.error(
+                    path,
+                    f"Function {fn_name!r} is in namespace {qualified_ns!r}, which "
+                    "is not declared in function_imports",
+                )
+            elif fn_def is None:
+                r.error(path, f"Function {fn_name!r} is not defined in {qualified_ns!r}")
+        elif qualified_ns is None and fn_def is None:
             r.error(
                 path,
                 f"Function {fn_name!r} does not resolve in imported function "

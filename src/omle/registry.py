@@ -73,6 +73,8 @@ class OperatorDef:
     has_variadic_input: bool
     # The most outputs a node may have: None when an output is variadic.
     max_outputs: Optional[int] = None
+    # The fewest: the outputs every node gives (required, the default).
+    min_outputs: int = 0
 
     def required_attrs(self) -> list[str]:
         return [a.name for a in self.attributes if a.required]
@@ -195,6 +197,8 @@ def _parse_operator_registry(data: dict) -> OperatorRegistry:
             outputs = op_raw.get("outputs", [])
             max_outputs = (None if any(o.get("variadic", False) for o in outputs)
                            else len(outputs))
+            min_outputs = sum(1 for o in outputs if o.get("required", True)
+                              and not o.get("variadic", False))
 
             ops[(ns, op_raw["name"])] = OperatorDef(
                 name=op_raw["name"],
@@ -206,6 +210,7 @@ def _parse_operator_registry(data: dict) -> OperatorRegistry:
                 min_inputs=required_inputs,
                 has_variadic_input=has_variadic,
                 max_outputs=max_outputs,
+                min_outputs=min_outputs,
             )
     return OperatorRegistry(ops)
 

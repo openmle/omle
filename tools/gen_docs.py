@@ -64,8 +64,8 @@ def _fmt_outputs_table(outputs: list[dict]) -> list[str]:
     if not outputs:
         return ["_(none)_", ""]
     has_domain = any(o.get("domain_rule") for o in outputs)
-    header = "| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |"
-    rule = "|------|-----------|------------|--------------------|-----------|"
+    header = "| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |"
+    rule = "|------|----------|-----------|------------|--------------------|-----------|"
     if has_domain:
         header += " Domain Rule |"
         rule += "-------------|"
@@ -76,7 +76,8 @@ def _fmt_outputs_table(outputs: list[dict]) -> list[str]:
         sr = out.get("shape_rule", "")
         ml = out.get("measure_level_rule", "")
         rr = out.get("role_rule", "")
-        row = f"| `{name}` | {tr} | {sr} | {ml} | {rr} |"
+        req = "yes" if out.get("required", True) else "no"
+        row = f"| `{name}` | {req} | {tr} | {sr} | {ml} | {rr} |"
         if has_domain:
             row += f" {out.get('domain_rule', '')} |"
         lines.append(row)
