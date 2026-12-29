@@ -28,7 +28,7 @@ from typing import Optional, Tuple
 # instead, leaving this alone.
 # The header of omle.proto ("// Format version: X") states the same value;
 # tests/test_version_policy.py keeps the two equal.
-FORMAT_VERSION = "0.6.0"
+FORMAT_VERSION = "0.6.2"
 
 
 def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:

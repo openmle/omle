@@ -1,6 +1,6 @@
 {
   "name": "omle.core",
-  "version": "0.3",
+  "version": "0.4",
   "description": "Core graph operators for OMLE.",
   "operators": [
     {
@@ -78,11 +78,12 @@
       "since": "0.1",
       "category": "core",
       "kind": "generic",
-      "summary": "Cast a numeric tensor to another numeric dtype.",
+      "summary": "Cast numeric tensors to another numeric dtype, one output per input.",
       "inputs": [
         {
-          "name": "x",
+          "name": "xs",
           "required": true,
+          "variadic": true,
           "kinds": [
             "numeric_tensor"
           ]
@@ -90,10 +91,11 @@
       ],
       "outputs": [
         {
-          "name": "y",
+          "name": "ys",
+          "variadic": true,
           "type_rule": "same_type(attr:output_dtype)",
-          "shape_rule": "same_shape(x)",
-          "measure_level_rule": "same_measure_level(x)"
+          "shape_rule": "pairwise_same_shape(xs)",
+          "measure_level_rule": "pairwise_same_measure_level(xs)"
         }
       ],
       "attributes": [
@@ -111,7 +113,8 @@
         }
       ],
       "validation_rules": [
-        "x must be numeric (FLOAT32, FLOAT64 or an integer type); a STRING or BOOL x is not cast.",
+        "Each input in xs must be numeric (FLOAT32, FLOAT64 or an integer type); a STRING or BOOL input is not cast.",
+        "The node has one output per input, in order: ys[k] is xs[k] cast to output_dtype, with xs[k]'s shape and measure level. The inputs need not share a shape or dtype.",
         "FLOAT32 rounds each value to the nearest float32; FLOAT64 holds it exactly.",
         "An integer output_dtype truncates each value toward zero (numpy astype, Spark CAST).",
         "A missing value (NaN) stays missing."
@@ -119,7 +122,8 @@
       "converter_notes": [
         "Equivalent source operators: dtype conversion steps such as numpy astype, Spark SQL CAST expressions, PMML type conversions, and explicit framework converter casts.",
         "Coverage notes: Cast changes dtype while preserving shape and measure level. It does not imply semantic recoding, category lookup, scaling, or parsing of strings.",
-        "Lowering notes: Converters should insert Cast when source framework behavior requires a concrete dtype for downstream operators or output compatibility. Avoid using Cast to encode categorical mapping; use feature encoders instead."
+        "Lowering notes: a step's precision is carried by its constants (format 0.6.2), so a Cast is not needed to widen data for a float64 step or narrow it for a float32 one. Insert Cast for a change of type no constant expresses: rounding data to float32 before a float64 step reads it, truncating to an integer, or an output that must have a given dtype. Avoid using Cast to encode categorical mapping; use feature encoders instead.",
+        "Lowering notes: several inputs cast to the same dtype share one Cast node, one output per input (since omle.core 0.4; before, a Cast node had exactly one input)."
       ]
     },
     {

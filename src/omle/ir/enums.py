@@ -60,6 +60,8 @@ class PostTransform(Enum):
     CLOGLOG = 8
     CAUCHIT = 9
     LOGLOG = 10
+    SIGMOID_NORMALIZED = 11
+    MODIFIED_HUBER = 12
 
 
 class MissingValuePolicy(Enum):

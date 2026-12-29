@@ -278,6 +278,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 - `OneHotEncode`: K = len(categories)
 - `Impute`: Exactly one of `fill_value` or `fill_tensor` must be provided
 - `Split`: Number of `Node.outputs` must equal len(sections); sum of sections must equal the last dimension of input
+- `Cast`: Number of `Node.outputs` must equal the number of inputs; the k-th output is the k-th input cast
 - `Select`: All candidate inputs must have the same shape and dtype
 - `MaxAbsScaler`: Scale tensor must align with the trailing feature dimension
 
@@ -390,6 +391,8 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **17.5** Output-type derivation rules must produce results consistent with declared `NodeOutput.type` when both are present. *Error if contradiction.*
 
 **17.6** A node must not have more `Node.outputs` than its operator declares, unless one of the declared outputs is variadic. In particular an `omle.feature` operator given several inputs writes one output holding their logical columns in order, named by `NodeOutput.field_names`. *Error.*
+
+**17.7** A node must have at least as many `Node.outputs` as its operator has required outputs (`required`, true unless the registry says `false`). A node gives every required output and any of the optional ones, each identified by its role rather than its position: an SVM without Platt parameters gives `prediction` and `score`, not `probability`, so its second output is the operator's third. *Error.*
 
 ---
 

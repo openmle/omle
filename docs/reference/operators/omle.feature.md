@@ -57,9 +57,9 @@ Standardize numeric inputs using fitted mean and scale values.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -103,9 +103,9 @@ Rescale numeric inputs into a configured target range.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -151,9 +151,9 @@ Scale numeric inputs using fitted robust center and scale statistics.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -197,9 +197,9 @@ Scale numeric inputs by the fitted maximum absolute value per feature.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -242,9 +242,9 @@ Divide each row by its l1, l2, max or general p-norm over the combined logical f
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | matrix(n_rows=N,n_cols=num_logical_input_columns) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | matrix(n_rows=N,n_cols=num_logical_input_columns) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -288,9 +288,9 @@ Apply a fitted power transform independently to numeric feature inputs.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -341,9 +341,9 @@ Apply a fitted quantile-based transform independently to numeric feature inputs.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -392,9 +392,9 @@ Map numeric inputs to ordinal bucket indices feature-wise.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | int64 | logical_columns(xs) | ORDINAL |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | int64 | logical_columns(xs) | ORDINAL |  |
 
 ### Attributes
 
@@ -440,9 +440,9 @@ Map numeric inputs to configured values according to interval bins.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(attr:output_dtype) | logical_columns(xs) | derived_from_input_and_operator |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(attr:output_dtype) | logical_columns(xs) | derived_from_input_and_operator |  |
 
 ### Attributes
 
@@ -498,9 +498,9 @@ Apply feature-wise piecewise linear normalization using ordered breakpoints.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -558,9 +558,9 @@ Expand numeric features into B-spline basis features.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -608,9 +608,9 @@ Map one or more categorical input columns to binary indicator matrices, one per 
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `y` | same_type(attr:output_dtype) | derived_from_input_and_operator | FLAG |  | binary_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `y` | yes | same_type(attr:output_dtype) | derived_from_input_and_operator | FLAG |  | binary_0_1 |
 
 ### Attributes
 
@@ -657,9 +657,9 @@ Map one or more categorical input columns to ordinal indices or precomputed nume
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | int64_if_attr_absent_else_same_type(encoded_values) | logical_columns(xs) | ORDINAL_if_attr_absent_else_CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | int64_if_attr_absent_else_same_type(encoded_values) | logical_columns(xs) | ORDINAL_if_attr_absent_else_CONTINUOUS |  |
 
 ### Attributes
 
@@ -712,9 +712,9 @@ Map one or more nominal label inputs to integer identifiers.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | int64 | logical_columns(xs) | NOMINAL |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | int64 | logical_columns(xs) | NOMINAL |  |
 
 ### Attributes
 
@@ -761,9 +761,9 @@ Map a column to a binary indicator for equality with one target value.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `y` | same_type(attr:output_dtype) | same_shape(x) | FLAG |  | binary_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `y` | yes | same_type(attr:output_dtype) | same_shape(x) | FLAG |  | binary_0_1 |
 
 ### Attributes
 
@@ -801,9 +801,9 @@ Map input values to output values by exact-match lookup.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(attr:output_dtype) | same_shape(x) | derived_from_input_and_operator |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(attr:output_dtype) | same_shape(x) | derived_from_input_and_operator |  |
 
 ### Attributes
 
@@ -846,9 +846,9 @@ Map one or more categorical input columns to precomputed target-encoding values.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(encoded_values) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(encoded_values) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -900,9 +900,9 @@ Binarize labels in a one-vs-all fashion.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(attr:output_dtype) | derived_from_input_and_operator | FLAG |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(attr:output_dtype) | derived_from_input_and_operator | FLAG |  |
 
 ### Attributes
 
@@ -943,9 +943,9 @@ Convert per-row label sets to a binary indicator matrix.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `y` | same_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | FLAG |  | binary_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `y` | yes | same_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | FLAG |  | binary_0_1 |
 
 ### Attributes
 
@@ -984,9 +984,9 @@ Hash numeric, boolean and string columns into a fixed-width feature vector.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | float64 | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | float64 | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1037,9 +1037,9 @@ Each output column is the product of the logical input columns, each raised to a
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1087,9 +1087,9 @@ Project the flattened numeric feature space to a lower-dimensional latent space 
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1128,9 +1128,9 @@ Project the flattened numeric feature space to independent components using a fi
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1173,9 +1173,9 @@ Project the flattened numeric feature space to latent factors using a fitted fac
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1218,9 +1218,9 @@ Project the flattened numeric feature space to a lower-dimensional latent space 
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1269,9 +1269,9 @@ Project the flattened numeric feature space to sparse latent components using a 
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1312,9 +1312,9 @@ Non-negative coding against fixed NMF components: each row's non-negative least-
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1357,9 +1357,9 @@ Project the flattened document-term feature space to document-topic features usi
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | derived_from_input_and_operator | CONTINUOUS |  |
 
 ### Attributes
 
@@ -1422,9 +1422,9 @@ Replace missing values in one or more inputs with configured fitted fill values.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(xs) | logical_columns(xs) | same_measure_level(xs) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(xs) | logical_columns(xs) | same_measure_level(xs) |  |
 
 ### Attributes
 
@@ -1471,9 +1471,9 @@ Convert numeric inputs to binary indicator values using per-column thresholds.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `y` | same_type(attr:output_dtype) | logical_columns(xs) | FLAG |  | binary_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `y` | yes | same_type(attr:output_dtype) | logical_columns(xs) | FLAG |  | binary_0_1 |
 
 ### Attributes
 
@@ -1517,9 +1517,9 @@ Generate binary indicators for missing values across the logical feature space.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `y` | same_type(attr:output_dtype) | derived_from_input_and_operator | FLAG |  | binary_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `y` | yes | same_type(attr:output_dtype) | derived_from_input_and_operator | FLAG |  | binary_0_1 |
 
 ### Attributes
 
@@ -1565,9 +1565,9 @@ Impute missing numeric values using nearest neighbors from the fitted training d
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(xs) | logical_columns(xs) | CONTINUOUS |  |
 
 ### Attributes
 

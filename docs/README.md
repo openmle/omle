@@ -46,8 +46,9 @@ where `N` is the batch size.
 A model declares the data it takes, and its graph the precision it computes in; neither depends on the data a caller gives it:
 
 - **Inputs.** An `InputSpec` dtype is the data the model takes, its training data's dtype. A consumer converts each supplied input to it before evaluation: FLOAT32 data given to a FLOAT64 input is widened, FLOAT64 data given to a FLOAT32 input is narrowed. The dtype of the caller's array never changes the computation. A feature has its input's type: there is no separate feature type.
-- **Nodes.** A floating-point result's dtype follows the operator's type rule. `promote_to_float` gives FLOAT32 when every numeric input of the node is FLOAT32, and FLOAT64 otherwise. A consumer must not compute a node, or read one of its constants, at lower precision than that; a FLOAT64 constant is used at full width. A tree whose split thresholds are FLOAT32 rounds its inputs to float32 before comparing.
-- **Steps at another precision.** Where the source framework computes at a precision other than the data's, the producer says so with `Cast` nodes: widening float32 data that a framework computes in float64 (scikit-learn's linear models, LightGBM), or narrowing around a step it computes in float32 (Spark's ALS multiplies its factors in float32, for instance).
+- **Constants set the precision.** Each floating-point constant sets the precision of the arithmetic it takes part in: a split threshold that of its comparison, leaf values that of their sum, a scaler's mean and scale that of its scaling, a coefficient that of its product. Where several take part in one operation, the widest decides: FLOAT64 if any is FLOAT64, otherwise FLOAT32. The values a constant meets are converted to its precision first, widened or narrowed, and a floating-point result has that dtype. A constant is a tensor (an attribute's or a structured body's), a floating-point attribute (`f32` or `f64`), or a literal in an expression (`Scalar.float_value` or `double_value`); integer constants and literals set no precision.
+- **Without constants, the inputs decide.** An operation with no floating-point constant follows its operands: `promote_to_float` gives FLOAT32 when every numeric operand is FLOAT32, and FLOAT64 otherwise.
+- **The producer writes the framework's precision into the constants.** A step the source framework runs in float32 gets FLOAT32 constants, rounded as the framework rounds them; a step it runs in float64 gets FLOAT64 constants. The data reaches either precision with no `Cast`: float32 data read by a float64 step is widened by the step, float64 data read by a float32 step is narrowed by it. `Cast` remains for a change of type that the next step's constants do not express: rounding data to float32 before a float64 step reads it, truncating to an integer, or an output that must have a given dtype.
 
 Within this contract two conforming consumers can still differ in the last bits, from the order of floating-point operations and the rounding of library functions such as `exp`; they must not differ by computing at a different precision.
 
@@ -153,6 +154,21 @@ When a model contains no verification cases, the declared version becomes the pr
 - **An older MINOR, newer tool:** read with its original meaning, without a warning. A MINOR that changes what an older document's content means defines how such a document is read, and every consumer applies that rule.
 - **A newer MINOR, older tool:** the tool says so, because the document may use fields it cannot see, and it then loads the model or refuses it as it chooses.
 - **Another MAJOR:** not compatible.
+
+### Changes in 0.6.2
+
+- **Constants set the precision:** a floating-point constant (a tensor, a floating-point attribute or an expression literal) sets the precision of the arithmetic it takes part in, and the values it meets are widened or narrowed to it; an operation without one follows its operands. Before, a node computed at its inputs' precision and used FLOAT64 constants at full width, and the producer wrote `Cast` nodes to reach the source framework's precision. A model whose constants already had its inputs' precision, as every model omle-convert wrote did, means the same.
+- **Typed literals:** `Scalar.float_value` is a FLOAT32 literal and `double_value` a FLOAT64 one; a consumer no longer coerces a literal to the type around it.
+
+### Changes in 0.6.1
+
+Additive: every 0.6.0 document is a valid 0.6.1 document with the same meaning, and 0.6 tools read both.
+
+- **`PostTransform`:** `SIGMOID_NORMALIZED` (a sigmoid per output, normalized across outputs) and `MODIFIED_HUBER` (`(clip(s, -1, 1) + 1) / 2` per output, normalized, uniform for a row of zeros), the probabilities of scikit-learn's `SGDClassifier` with `log_loss` over more than two classes and with `modified_huber`. A `MODIFIED_HUBER` classifier's label is its largest score.
+- **Optional operator outputs (`omle.ml` 0.3):** a registry output may be marked `required: false`, and a node gives every required output and any optional ones, each identified by its role (rule 17.7). `probability` is optional on Tree, TreeEnsemble, Linear, NeuralNetwork, NaiveBayes, KNN and SVM, as is Clustering's `scores`.
+- **Function imports checked in full:** rule 2.2 applies to every expression, in composites too, and to a qualified name such as `omle.functions.add`, which used to pass without its namespace in `function_imports`; operator imports, and each operator against the registry (its name, required attributes and outputs), are checked in composites as well. A model that calls functions without importing their namespace, as omle-convert's Spark converter wrote them, no longer validates and is re-exported.
+- **Decision values (`omle.ml` 0.3):** Linear and SVM gain an optional `score` output, the decision function of a classifier without probabilities (a RidgeClassifier, a LinearSVC, an SVC without Platt parameters); a binary one's label is `d > 0` (an SVM's `d >= 0`). KNN gains its `probability` output.
+- **Cast takes several inputs (`omle.core` 0.4):** one Cast node casts several inputs to the same dtype, one output per input in order, so several inputs cast to one dtype take one node, not one each. A one-input Cast is unchanged.
 
 ### Changes in 0.6
 

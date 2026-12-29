@@ -20,7 +20,7 @@ def valid_model_file(tmp_path):
             source_frameworks=[omle.SourceFramework(name="scikit-learn", version="1.4.0")],
             doc_string="Iris classification model",
         ),
-        operator_imports=[omle.NamespaceImport(namespace="omle.ml", version="0.2")],
+        operator_imports=[omle.NamespaceImport(namespace="omle.ml", version="0.3")],
         function_imports=[omle.NamespaceImport(namespace="omle.functions", version="0.2")],
         inputs=[omle.InputSpec(
             name="X",

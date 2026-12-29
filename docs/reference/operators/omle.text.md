@@ -38,9 +38,9 @@ Convert text to lowercase.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | same_shape(x) | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | same_shape(x) | TEXT |  |
 
 ### Attributes
 
@@ -74,9 +74,9 @@ Remove leading and trailing whitespace.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | same_shape(x) | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | same_shape(x) | TEXT |  |
 
 ### Attributes
 
@@ -109,9 +109,9 @@ Collapse repeated whitespace to single spaces.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | same_shape(x) | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | same_shape(x) | TEXT |  |
 
 ### Attributes
 
@@ -144,9 +144,9 @@ Replace string occurrences.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | same_shape(x) | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | same_shape(x) | TEXT |  |
 
 ### Attributes
 
@@ -182,9 +182,9 @@ Replace text matched by a regular expression.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | same_shape(x) | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | same_shape(x) | TEXT |  |
 
 ### Attributes
 
@@ -221,9 +221,9 @@ Split each input string into a token sequence using whitespace tokenization.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | token_sequence_variable | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | token_sequence_variable | TEXT |  |
 
 ### Attributes
 
@@ -260,9 +260,9 @@ Split each input string into a token sequence using a regular expression.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | token_sequence_variable | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | token_sequence_variable | TEXT |  |
 
 ### Attributes
 
@@ -310,9 +310,9 @@ Output token count per row is the sum over n in [n_min, n_max] of max(0, len(row
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | token_sequence_variable | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | token_sequence_variable | TEXT |  |
 
 ### Attributes
 
@@ -349,9 +349,9 @@ Remove stop words from token sequences.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | token_sequence_variable | TEXT |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | token_sequence_variable | TEXT |  |
 
 ### Attributes
 
@@ -386,9 +386,9 @@ Convert token sequences to sparse count vectors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -428,9 +428,9 @@ Convert token sequences to sparse hashed feature vectors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -480,9 +480,9 @@ Apply inverse-document-frequency weighting to count vectors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(x) | same_shape(x) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(x) | same_shape(x) | CONTINUOUS |  |
 
 ### Attributes
 
@@ -519,9 +519,9 @@ Convert token sequences to dense document embeddings using a learned word embedd
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | floating_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | floating_type(attr:output_dtype) | matrix(n_rows=N,n_cols=K) | CONTINUOUS |  |
 
 ### Attributes
 

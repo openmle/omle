@@ -2,7 +2,7 @@
 
 _Core graph operators for OMLE._
 
-**Registry version:** 0.3
+**Registry version:** 0.4
 
 ## Operators
 
@@ -10,7 +10,7 @@ _Core graph operators for OMLE._
 |----------|----------|------|---------|
 | [`Identity`](#identity) | core | generic | Pass input through unchanged. |
 | [`Composite`](#composite) | structural | structured | Structured subgraph node with local scope and published inputs and outputs. |
-| [`Cast`](#cast) | core | generic | Cast a numeric tensor to another numeric dtype. |
+| [`Cast`](#cast) | core | generic | Cast numeric tensors to another numeric dtype, one output per input. |
 | [`Concat`](#concat) | core | generic | Concatenate inputs along the last dimension. |
 | [`Split`](#split) | core | generic | Split a tensor along the last dimension into multiple outputs. |
 | [`Reshape`](#reshape) | core | generic | Reshape a tensor while preserving the leading row dimension. |
@@ -51,9 +51,9 @@ Pass input through unchanged.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(x) | same_shape(x) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(x) | same_shape(x) | same_measure_level(x) |  |
 
 ### Attributes
 
@@ -81,9 +81,9 @@ Structured subgraph node with local scope and published inputs and outputs.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `ys` | derived_from_body | derived_from_body | derived_from_body |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `ys` | yes | derived_from_body | derived_from_body | derived_from_body |  |
 
 ### Attributes
 
@@ -108,19 +108,19 @@ _(none)_
 
 **Category:** core  ·  **Since:** 0.1  ·  **Kind:** generic
 
-Cast a numeric tensor to another numeric dtype.
+Cast numeric tensors to another numeric dtype, one output per input.
 
 ### Inputs
 
 | Name | Required | Variadic | Kind(s) |
 |------|----------|----------|---------|
-| `x` | yes | no | numeric_tensor |
+| `xs` | yes | yes | numeric_tensor |
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(attr:output_dtype) | same_shape(x) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `ys` | yes | same_type(attr:output_dtype) | pairwise_same_shape(xs) | pairwise_same_measure_level(xs) |  |
 
 ### Attributes
 
@@ -130,7 +130,8 @@ Cast a numeric tensor to another numeric dtype.
 
 ### Validation Rules
 
-- x must be numeric (FLOAT32, FLOAT64 or an integer type); a STRING or BOOL x is not cast.
+- Each input in xs must be numeric (FLOAT32, FLOAT64 or an integer type); a STRING or BOOL input is not cast.
+- The node has one output per input, in order: ys[k] is xs[k] cast to output_dtype, with xs[k]'s shape and measure level. The inputs need not share a shape or dtype.
 - FLOAT32 rounds each value to the nearest float32; FLOAT64 holds it exactly.
 - An integer output_dtype truncates each value toward zero (numpy astype, Spark CAST).
 - A missing value (NaN) stays missing.
@@ -139,7 +140,8 @@ Cast a numeric tensor to another numeric dtype.
 
 - Equivalent source operators: dtype conversion steps such as numpy astype, Spark SQL CAST expressions, PMML type conversions, and explicit framework converter casts.
 - Coverage notes: Cast changes dtype while preserving shape and measure level. It does not imply semantic recoding, category lookup, scaling, or parsing of strings.
-- Lowering notes: Converters should insert Cast when source framework behavior requires a concrete dtype for downstream operators or output compatibility. Avoid using Cast to encode categorical mapping; use feature encoders instead.
+- Lowering notes: a step's precision is carried by its constants (format 0.6.2), so a Cast is not needed to widen data for a float64 step or narrow it for a float32 one. Insert Cast for a change of type no constant expresses: rounding data to float32 before a float64 step reads it, truncating to an integer, or an output that must have a given dtype. Avoid using Cast to encode categorical mapping; use feature encoders instead.
+- Lowering notes: several inputs cast to the same dtype share one Cast node, one output per input (since omle.core 0.4; before, a Cast node had exactly one input).
 
 ---
 
@@ -157,9 +159,9 @@ Concatenate inputs along the last dimension.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type_as_all_inputs | concat_last_dim(inputs) | derived_from_input_and_operator |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type_as_all_inputs | concat_last_dim(inputs) | derived_from_input_and_operator |  |
 
 ### Attributes
 
@@ -195,9 +197,9 @@ Produces one output per entry in sections. The single variadic output template i
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(x) | split_last_dim(x,sections) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(x) | split_last_dim(x,sections) | same_measure_level(x) |  |
 
 ### Attributes
 
@@ -233,9 +235,9 @@ Reshape a tensor while preserving the leading row dimension.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(x) | reshape_preserve_rows(x,new_shape) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(x) | reshape_preserve_rows(x,new_shape) | same_measure_level(x) |  |
 
 ### Attributes
 
@@ -270,9 +272,9 @@ Select, reorder, and optionally duplicate slots from the expanded flat slot spac
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(xs) | matrix(n_rows=N,n_cols=num_selected_slots) | derived_from_input_and_operator |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(xs) | matrix(n_rows=N,n_cols=num_selected_slots) | derived_from_input_and_operator |  |
 
 ### Attributes
 
@@ -312,9 +314,9 @@ Produce derived column or tensor values from an embedded Expression.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | derived_from_expression(expr) | derived_from_expression(expr) | derived_from_expression(expr) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | derived_from_expression(expr) | derived_from_expression(expr) | derived_from_expression(expr) |  |
 
 ### Attributes
 
@@ -357,9 +359,9 @@ Select one of multiple candidate values using a row-wise selector.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(candidates) | same_shape_as_candidates | derived_from_input_and_operator |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(candidates) | same_shape_as_candidates | derived_from_input_and_operator |  |
 
 ### Attributes
 
@@ -394,9 +396,9 @@ Clamp numeric values to a range.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type(x) | same_shape(x) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type(x) | same_shape(x) | same_measure_level(x) |  |
 
 ### Attributes
 
@@ -427,9 +429,9 @@ Convert a sparse tensor to its dense tensor form.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | dense_value_type(x) | same_dense_shape(x) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | dense_value_type(x) | same_dense_shape(x) | same_measure_level(x) |  |
 
 ### Attributes
 
@@ -461,9 +463,9 @@ Convert a dense tensor to its sparse tensor form.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | dense_to_sparse_value_type(x) | sparse_shape_from_dense(x) | same_measure_level(x) |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | dense_to_sparse_value_type(x) | sparse_shape_from_dense(x) | same_measure_level(x) |  |
 
 ### Attributes
 
@@ -498,9 +500,9 @@ Return the index of the maximum value in each row of a numeric matrix.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | int64 | column | ORDINAL |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | int64 | column | ORDINAL |  |
 
 ### Attributes
 
@@ -535,9 +537,9 @@ Select one class index per row using primary scores first and secondary scores a
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | int64 | column | ORDINAL |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | int64 | column | ORDINAL |  |
 
 ### Attributes
 
@@ -572,9 +574,9 @@ Elementwise sum of aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type_as_all_inputs | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type_as_all_inputs | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -602,9 +604,9 @@ Elementwise arithmetic mean of aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -632,9 +634,9 @@ Elementwise weighted sum of aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -664,9 +666,9 @@ Elementwise weighted average of aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -696,9 +698,9 @@ Elementwise weighted median across aligned numeric inputs.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -737,9 +739,9 @@ Elementwise minimum across aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type_as_all_inputs | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type_as_all_inputs | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -767,9 +769,9 @@ Elementwise maximum across aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type_as_all_inputs | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type_as_all_inputs | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -797,9 +799,9 @@ Elementwise median across aligned tensors.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS |  |
 
 ### Attributes
 
@@ -832,9 +834,9 @@ Majority vote over aligned class-label columns.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type_as_all_inputs | column | NOMINAL | PREDICTION |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type_as_all_inputs | column | NOMINAL | PREDICTION |
 
 ### Attributes
 
@@ -866,9 +868,9 @@ Weighted majority vote over aligned class-label columns.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | same_type_as_all_inputs | column | NOMINAL | PREDICTION |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | same_type_as_all_inputs | column | NOMINAL | PREDICTION |
 
 ### Attributes
 
@@ -903,10 +905,10 @@ Aggregate classifier predictions using the SAMME multiclass AdaBoost voting rule
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | same_type_as_all_inputs | column | NOMINAL | PREDICTION |  |
-| `probability` | float32_or_float64 | matrix(n_rows=N,n_cols=num_classes) | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | same_type_as_all_inputs | column | NOMINAL | PREDICTION |  |
+| `probability` | yes | float32_or_float64 | matrix(n_rows=N,n_cols=num_classes) | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -949,9 +951,9 @@ Average or row-normalize aligned probability tensors across models.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `y` | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `y` | yes | promote_to_float(inputs) | same_shape_as_all_inputs | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 

@@ -146,6 +146,11 @@
           "type": "string",
           "minLength": 1
         },
+        "required": {
+          "type": "boolean",
+          "default": true,
+          "description": "Whether every node of the operator gives this output. An optional output (required: false) is one a node gives only when it has it, such as the probabilities of a model that may be a regressor. A node gives every required output and any of the optional ones, each identified by its role rather than its position."
+        },
         "variadic": {
           "type": "boolean",
           "default": false

@@ -2,7 +2,7 @@
 
 _ML model operators for OMLE._
 
-**Registry version:** 0.2
+**Registry version:** 0.3
 
 ## Operators
 
@@ -37,10 +37,10 @@ Structured body fields are defined by the Tree proto message. The model consumes
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
-| `probability` | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -75,10 +75,10 @@ Structured body fields are defined by the TreeEnsemble proto message. The model 
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
-| `probability` | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -114,10 +114,11 @@ Structured body fields are defined by the Linear proto message. The model consum
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
-| `probability` | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| `score` | no | float32_or_float64 | derived_from_body | CONTINUOUS | SCORE |  |
 
 ### Attributes
 
@@ -125,6 +126,7 @@ _(none)_
 
 ### Validation Rules
 
+- A classifier gives probability when its post_transform makes probabilities (SIGMOID, SOFTMAX), or score, the raw decision values, when it has none (no post_transform): one of the two, after prediction. With score, a binary classifier predicts class 1 when its one decision value d > 0, and a multiclass one the class with the largest, a tie going to the smaller class.
 - Each input in xs must have leading row dimension N.
 - The linear body coefficient layout is resolved against the flattened slot sequence formed by concatenating all inputs in order.
 
@@ -153,10 +155,11 @@ Structured body fields are defined by the SVM proto message. The model consumes 
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
-| `probability` | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| `score` | no | float32_or_float64 | derived_from_body | CONTINUOUS | SCORE |  |
 
 ### Attributes
 
@@ -168,8 +171,10 @@ _(none)_
 - The SVM body feature layout is resolved against the flattened slot sequence formed by concatenating all inputs in order.
 - Probability output is meaningful only for classification task types.
 - If probability output is exposed, the structured body must contain the fitted probability-related parameters required by inference.
-- A kernel SVM over K > 2 classes (n_support with K entries) is one-vs-one, as libsvm computes it: the label is the vote of the K(K-1)/2 pairwise decisions (d > 0 votes for the first class of the pair), a tie going to the smaller class; with Platt parameters the probability output is the pairwise-coupled probabilities (Wu, Lin and Weng), which the label need not agree with, and without them the second output is scikit-learn's one-vs-rest decision function (the votes, d >= 0 for the first class, plus s / (3 (|s| + 1)) for each class's summed confidence s).
-- A binary classifier without Platt parameters predicts class 1 when its decision value d >= 0, and its second output is d itself, one column.
+- A classifier gives probability only when the body has Platt parameters (prob_a and prob_b); without them it gives score, its decision function, which is not bounded. A node gives one of the two, after prediction.
+- A linear SVM over K > 2 classes is one-vs-rest: score is the K decision values, one per class, and the label is the class with the largest, a tie going to the smaller class.
+- A kernel SVM over K > 2 classes (n_support with K entries) is one-vs-one, as libsvm computes it: the label is the vote of the K(K-1)/2 pairwise decisions (d > 0 votes for the first class of the pair), a tie going to the smaller class; with Platt parameters the probability output is the pairwise-coupled probabilities (Wu, Lin and Weng), which the label need not agree with, and without them score is scikit-learn's one-vs-rest decision function (the votes, d >= 0 for the first class, plus s / (3 (|s| + 1)) for each class's summed confidence s).
+- A binary classifier without Platt parameters predicts class 1 when its decision value d >= 0, and its score is d itself, one column.
 
 ### Converter Notes
 
@@ -196,10 +201,10 @@ Structured body fields are defined by the NeuralNetwork proto message. The model
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
-| `probability` | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -237,10 +242,10 @@ Structured body fields are defined by the NaiveBayes proto message. The model co
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
-| `probability` | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -276,10 +281,10 @@ Structured body fields are defined by the Clustering proto message. The model co
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `prediction` | derived_from_body | derived_from_body | derived_from_body | PREDICTION |
-| `scores` | derived_from_body | matrix(n_rows=N,n_cols=K) | CONTINUOUS | derived_from_body |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |
+| `scores` | no | derived_from_body | matrix(n_rows=N,n_cols=K) | CONTINUOUS | derived_from_body |
 
 ### Attributes
 
@@ -290,7 +295,7 @@ _(none)_
 - Each input in xs must have leading row dimension N.
 - The clustering body feature layout is resolved against the flattened slot sequence formed by concatenating all inputs in input order.
 - Let K be the number of clusters (prototype centers or mixture components).
-- The scores output is optional. A node declares it as a second output.
+- The scores output is optional (required: false). A node declares it as a second output.
 - For a Gaussian mixture, scores holds each component's posterior probability, the softmax over components of log(weight) + log N(x; mean, covariance); its role is PROBABILITY and each row sums to 1.
 - For prototype clustering, scores holds the distance from the row to each center under the body's distance measure; its role is SCORE.
 - Euclidean distance is sqrt(sum (x - c)^2); squared Euclidean omits the square root; cosine distance is 1 - x.c / (||x|| ||c||).
@@ -321,11 +326,11 @@ Structured body fields are defined by the anomaly_detection proto message. The b
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `prediction` | derived_from_body | column | NOMINAL | PREDICTION |
-| `score` | derived_from_body | column | CONTINUOUS | SCORE |
-| `decision_value` | derived_from_body | column | CONTINUOUS | derived_from_body |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `prediction` | yes | derived_from_body | column | NOMINAL | PREDICTION |
+| `score` | yes | derived_from_body | column | CONTINUOUS | SCORE |
+| `decision_value` | yes | derived_from_body | column | CONTINUOUS | derived_from_body |
 
 ### Attributes
 
@@ -361,10 +366,10 @@ k-nearest or radius-neighbors classifier or regressor.
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
-|------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | derived_from_knn_targets | column | derived_from_knn_targets | PREDICTION |  |
-| `probability` | float32_or_float64 | matrix(n_rows=N,n_cols=num_classes) | CONTINUOUS | PROBABILITY | probability_0_1 |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
+|------|----------|-----------|------------|--------------------|-----------|-------------|
+| `prediction` | yes | derived_from_knn_targets | column | derived_from_knn_targets | PREDICTION |  |
+| `probability` | no | float32_or_float64 | matrix(n_rows=N,n_cols=num_classes) | CONTINUOUS | PROBABILITY | probability_0_1 |
 
 ### Attributes
 
@@ -438,9 +443,9 @@ Recommend items from fitted association rules: every rule whose antecedent a row
 
 ### Outputs
 
-| Name | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
-|------|-----------|------------|--------------------|-----------|
-| `y` | string | matrix(n_rows=N,n_cols=K) | NOMINAL |  |
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | matrix(n_rows=N,n_cols=K) | NOMINAL |  |
 
 ### Attributes
 

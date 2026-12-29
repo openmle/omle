@@ -80,7 +80,7 @@ def test_schema_version_bump_is_deliberate():
     literal — failing here means either a genuine schema change, in which case
     update this line and the sibling constants it guards, or an accident.
     """
-    assert FORMAT_VERSION == "0.6.0"
+    assert FORMAT_VERSION == "0.6.2"
 
 
 def test_package_version_is_a_separate_axis():
