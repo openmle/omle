@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from ._util import obj_to_dict
-from .types import Scalar
+from .types import NameRef, Scalar, ref_from_dict
 
 
 @dataclass
@@ -32,7 +32,8 @@ class Expression:
     """Tensor expression over row-aligned named values (oneof: literal/ref/apply)."""
 
     literal: Optional[Scalar] = None
-    ref: Optional[str] = None
+    # The referenced name; a NameRef when it names one field of the value.
+    ref: Optional["str | NameRef"] = None
     apply: Optional[Apply] = None
 
     def __post_init__(self) -> None:
@@ -59,9 +60,7 @@ class Expression:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Expression":
-        ref_raw = d.get("ref", d.get("column"))  # accept old "column" key for compat
-        if isinstance(ref_raw, dict):
-            ref_raw = ref_raw.get("value", ref_raw.get("name", ""))
+        ref_raw = ref_from_dict(d.get("ref", d.get("column")))  # old "column" key too
         return cls(
             literal=Scalar.from_dict(d["literal"]) if "literal" in d else None,
             ref=ref_raw,

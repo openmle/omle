@@ -77,7 +77,8 @@
   "role_rules": {
     "PREDICTION": "Output role is PREDICTION.",
     "PROBABILITY": "Output role is PROBABILITY.",
-    "SCORE": "Output role is SCORE."
+    "SCORE": "Output role is SCORE.",
+    "linear_task": "Output role is PREDICTION when the body's task_type is not TRANSFORM, TRANSFORMED_VALUE when it is TRANSFORM."
   },
   "namespaces": []
 }

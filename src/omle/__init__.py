@@ -200,11 +200,16 @@ except ImportError:  # pragma: no cover - source checkout without a build
 # The schema version, and the rule for deciding whether a model's declared
 # version is one this library can read. Separate from __version__, which is
 # this package's release and belongs in ModelMetadata.producer_version.
-from ._format import FORMAT_VERSION, is_supported_format  # noqa: E402
+from ._format import (  # noqa: E402
+    FORMAT_VERSION,
+    OLDEST_FORMAT_VERSION,
+    is_readable_format,
+    is_supported_format,
+)
 
 __all__ = [
     # versioning
-    "FORMAT_VERSION", "is_supported_format",
+    "FORMAT_VERSION", "OLDEST_FORMAT_VERSION", "is_readable_format", "is_supported_format",
     # enums
     "DataType", "MeasureLevel", "OutputRole", "PostTransform",
     "MissingValuePolicy", "InvalidValuePolicy", "OutlierValuePolicy",

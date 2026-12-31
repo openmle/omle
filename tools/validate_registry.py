@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -369,6 +370,36 @@ def _apply_schema_validation(data: dict, schema_path: Path,
 
 # ── Main validation logic ─────────────────────────────────────────────────────
 
+_CHANGELOG_HEADING = re.compile(r"^### (\S+) (\d+(?:\.\d+)*)\s*$")
+
+
+def validate_changelog(namespaces: List[dict], changelog: Path) -> RegistryValidationResult:
+    """docs/registry-changelog.md has a `### <namespace> <version>` entry for
+    every namespace's current version and for every version an operator or
+    function says it came in (`since`): a namespace is not bumped without
+    one."""
+    result = RegistryValidationResult(file=str(changelog))
+    try:
+        text = changelog.read_text(encoding="utf-8")
+    except OSError as e:
+        result.add("$", f"cannot read: {e}")
+        return result
+    entries = {(m.group(1), m.group(2)) for line in text.splitlines()
+               if (m := _CHANGELOG_HEADING.match(line))}
+    for ns in namespaces:
+        name, version = ns.get("name"), ns.get("version")
+        if not name:
+            continue
+        if (name, version) not in entries:
+            result.add(name, f"no '### {name} {version}' entry for the namespace's version {version}")
+        items = ns.get("operators") or ns.get("functions") or []
+        for since in sorted({i.get("since") for i in items if isinstance(i, dict) and i.get("since")}):
+            if (name, since) not in entries:
+                result.add(name, f"no '### {name} {since}' entry, the version some of its "
+                                 f"operators or functions came in (since {since})")
+    return result
+
+
 def validate_registry_files(
     operators_path: Optional[Path] = None,
     functions_path: Optional[Path] = None,
@@ -381,6 +412,9 @@ def validate_registry_files(
       - Validates every per-namespace file under registries/<kind>/namespaces/
         against structural rules and operators.namespace.schema.json /
         functions.namespace.schema.json.
+
+    Then checks docs/registry-changelog.md has an entry for every namespace's
+    version.
     """
     from omle.registry import _REGISTRIES_SRC
 
@@ -393,6 +427,7 @@ def validate_registry_files(
         )
 
     results: List[RegistryValidationResult] = []
+    namespaces: List[dict] = []
 
     specs = [
         (operators_path, "operators", validate_operator_registry,
@@ -439,8 +474,13 @@ def validate_registry_files(
                     nr = ns_validator(ns_data, file=str(ns_file))
                     if schema_validation and ns_schema.exists():
                         _apply_schema_validation(ns_data, ns_schema, nr)
+                    if isinstance(ns_data, dict):
+                        namespaces.append(ns_data)
                 results.append(nr)
 
+    # ── The registry changelog ─────────────────────────────────────────────
+    results.append(validate_changelog(
+        namespaces, _REGISTRIES_SRC.parent / "docs" / "registry-changelog.md"))
     return results
 
 

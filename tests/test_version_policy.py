@@ -22,6 +22,8 @@ import pytest
 import omle
 from omle._format import (
     FORMAT_VERSION,
+    OLDEST_FORMAT_VERSION,
+    is_readable_format,
     is_supported_format,
     parse_format_version,
 )
@@ -43,7 +45,7 @@ def test_format_version_is_wellformed():
 
 
 def test_metadata_default_comes_from_the_constant():
-    # Not merely equal to "0.6.0": equal to whatever the constant now says, so
+    # Not merely equal to "0.7.0": equal to whatever the constant now says, so
     # bumping the constant cannot leave the dataclass default behind.
     assert omle.ModelMetadata().format_version == FORMAT_VERSION
     assert omle.ModelMetadata.from_dict({}).format_version == FORMAT_VERSION
@@ -80,7 +82,7 @@ def test_schema_version_bump_is_deliberate():
     literal — failing here means either a genuine schema change, in which case
     update this line and the sibling constants it guards, or an accident.
     """
-    assert FORMAT_VERSION == "0.6.2"
+    assert FORMAT_VERSION == "0.7.0"
 
 
 def test_package_version_is_a_separate_axis():
@@ -135,20 +137,35 @@ def test_namespace_versions_match_the_registry_files():
 
 # ── The compatibility rule the proto documents ───────────────────────────────
 
-@pytest.mark.parametrize("version", ["0.6.0", "0.6", "0.6.9", ""])
+@pytest.mark.parametrize("version", ["0.7.0", "0.7", "0.7.9", "0.6.0", "0.6.3", ""])
 def test_supported_versions(version):
+    # This MINOR, and older ones back to OLDEST_FORMAT_VERSION, read with the
+    # meaning their MINOR gave them.
+    assert is_readable_format(version)
     assert is_supported_format(version)
 
 
-@pytest.mark.parametrize("version", ["0.5.0", "0.2.0", "0.1.0", "0.7.0", "1.0.0", "2.0.0"])
-def test_unsupported_versions(version):
-    # Before 1.0 every MINOR may renumber fields: only this one is readable.
+@pytest.mark.parametrize("version", ["0.8.0", "0.12.1"])
+def test_newer_minor_is_readable_but_not_implemented(version):
+    assert is_readable_format(version)
     assert not is_supported_format(version)
+
+
+@pytest.mark.parametrize("version", ["0.5.0", "0.2.0", "0.1.0", "1.0.0", "2.0.0"])
+def test_unreadable_versions(version):
+    # Older than 0.6, which renumbered fields, or another MAJOR.
+    assert not is_readable_format(version)
+    assert not is_supported_format(version)
+
+
+def test_oldest_format_is_not_newer_than_this_one():
+    assert parse_format_version(OLDEST_FORMAT_VERSION) <= parse_format_version(FORMAT_VERSION)
 
 
 @pytest.mark.parametrize("version", ["abc", "0.1.x", "0..1", "0.1.", ".1", "0.1.2.3"])
 def test_malformed_versions_are_unsupported(version):
     assert parse_format_version(version) is None
+    assert not is_readable_format(version)
     assert not is_supported_format(version)
 
 
@@ -168,13 +185,35 @@ def _fv(kind, fv, **kw):
     return [x for x in getattr(res, kind) if "format_version" in str(x)]
 
 
-def test_another_minor_is_an_error_before_1_0():
-    """Its field numbers may differ: the document cannot be trusted at all."""
-    for fv in ("0.5.0", "0.7.0", "9.0.0"):
+def test_older_minor_back_to_the_floor_is_clean():
+    """A 0.6 model is read with 0.6's meaning: no error, no warning."""
+    for fv in ("0.6.0", "0.6.3"):
+        assert not _fv("errors", fv), fv
+        assert not _fv("warnings", fv), fv
+
+
+def test_newer_minor_is_a_warning_not_an_error():
+    """It may use fields this library cannot see: said, not refused."""
+    assert not _fv("errors", "0.8.0")
+    assert _fv("warnings", "0.8.0")
+
+
+def test_verification_cases_settle_a_newer_minor():
+    verif = ModelVerification(cases=[VerificationCase(
+        inputs=[TensorRef(id="in")],
+        expected_outputs=[TensorRef(id="out")],
+    )])
+    assert not _fv("errors", "0.8.0", verification=verif)
+    assert not _fv("warnings", "0.8.0", verification=verif)
+
+
+def test_older_than_the_floor_or_another_major_is_an_error():
+    """Its field numbers differ: the document cannot be trusted at all."""
+    for fv in ("0.5.0", "0.2.0", "1.0.0", "9.0.0"):
         assert _fv("errors", fv), fv
 
 
-def test_verification_cases_do_not_rescue_another_minor_before_1_0():
+def test_verification_cases_do_not_rescue_a_version_older_than_the_floor():
     """They were decoded against the wrong field numbers too."""
     verif = ModelVerification(cases=[VerificationCase(
         inputs=[TensorRef(id="in")],

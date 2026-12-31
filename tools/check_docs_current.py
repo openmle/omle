@@ -24,7 +24,7 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parent.parent
 # Only the generated subtree. docs/ also holds hand-written pages — the index,
-# the composite-scoping and validation-rules documents — and this check compares
+# the name-scoping and validation-rules documents — and this check compares
 # the union of generated and committed files, so pointing it at docs/ would
 # report every hand-written page as stale.
 _DOCS = _ROOT / "docs" / "reference"

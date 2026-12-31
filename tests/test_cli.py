@@ -14,7 +14,7 @@ def valid_model_file(tmp_path):
     import omle
     model = omle.OMLEModel(
         metadata=omle.ModelMetadata(
-            format_version="0.6.0",
+            format_version="0.7.0",
             name="iris_clf",
             producer="test",
             source_frameworks=[omle.SourceFramework(name="scikit-learn", version="1.4.0")],
@@ -65,6 +65,7 @@ def valid_model_file(tmp_path):
                     omle.NodeOutput(name="y_prob", role=omle.OutputRole.PROBABILITY),
                 ],
                 linear=omle.Linear(
+                    task_type=omle.TaskType.MULTICLASS,
                     coefficients=omle.TensorRef(id="coef"),
                     intercept=omle.TensorRef(id="bias"),
                     post_transform=omle.PostTransform.SOFTMAX,

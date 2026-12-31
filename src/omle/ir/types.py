@@ -164,6 +164,15 @@ class TensorValue:
         return cls(sparse=s)
 
 
+def ref_from_dict(raw) -> "str | NameRef":
+    """An Expression.ref or predicate column read from a document: the name
+    as a str, or a NameRef when it names a field of the value."""
+    if isinstance(raw, dict):
+        value = raw.get("value", raw.get("name", ""))
+        return NameRef(value=value, field=raw["field"]) if raw.get("field") else value
+    return raw
+
+
 @dataclass(eq=False)
 class NameRef:
     """Reference to a named value, or to one named field within that value."""

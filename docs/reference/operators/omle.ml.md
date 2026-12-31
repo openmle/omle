@@ -2,7 +2,7 @@
 
 _ML model operators for OMLE._
 
-**Registry version:** 0.3
+**Registry version:** 0.4
 
 ## Operators
 
@@ -10,7 +10,7 @@ _ML model operators for OMLE._
 |----------|----------|------|---------|
 | [`Tree`](#tree) | tree | structured | Decision tree classifier or regressor. |
 | [`TreeEnsemble`](#treeensemble) | ensemble | structured | Tree ensemble classifier or regressor. |
-| [`Linear`](#linear) | linear | structured | Linear regressor or linear classifier. |
+| [`Linear`](#linear) | linear | structured | Linear regressor, linear classifier, or linear transform. |
 | [`SVM`](#svm) | svm | structured | Support vector machine classifier or regressor. |
 | [`NeuralNetwork`](#neuralnetwork) | neural_network | structured | Feed-forward neural network classifier or regressor. |
 | [`NaiveBayes`](#naivebayes) | probabilistic | structured | Naive Bayes classifier. |
@@ -102,7 +102,7 @@ _(none)_
 
 **Category:** linear  ·  **Since:** 0.1  ·  **Kind:** structured  ·  **Body type:** `linear`
 
-Linear regressor or linear classifier.
+Linear regressor, linear classifier, or linear transform.
 
 Structured body fields are defined by the Linear proto message. The model consumes the flattened slot sequence formed by concatenating all input tensors in input order. Probability output is available when the body task_type is binary or multiclass classification.
 
@@ -116,7 +116,7 @@ Structured body fields are defined by the Linear proto message. The model consum
 
 | Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule | Domain Rule |
 |------|----------|-----------|------------|--------------------|-----------|-------------|
-| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
+| `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | linear_task |  |
 | `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
 | `score` | no | float32_or_float64 | derived_from_body | CONTINUOUS | SCORE |  |
 
@@ -126,13 +126,14 @@ _(none)_
 
 ### Validation Rules
 
+- With task_type TRANSFORM the node is a linear transform, y = x · coefficientsᵀ + intercept: its one output, prediction, has role TRANSFORMED_VALUE and no binding; there is no probability or score output, no post_transform other than IDENTITY, and no weight_covariances or noise_precision.
 - A classifier gives probability when its post_transform makes probabilities (SIGMOID, SOFTMAX), or score, the raw decision values, when it has none (no post_transform): one of the two, after prediction. With score, a binary classifier predicts class 1 when its one decision value d > 0, and a multiclass one the class with the largest, a tie going to the smaller class.
 - Each input in xs must have leading row dimension N.
 - The linear body coefficient layout is resolved against the flattened slot sequence formed by concatenating all inputs in order.
 
 ### Converter Notes
 
-- Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel; statsmodels OLS/WLS/GLS/RLM/QuantReg, GLM/GEE/GLMGam (the inverse link as post_transform where one exists, else a Derive after the node), Logit/Probit/MNLogit and the count models, each from its design matrix.
+- Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel; statsmodels OLS/WLS/GLS/RLM/QuantReg, GLM/GEE/GLMGam (the inverse link as post_transform where one exists, else a Derive after the node), Logit/Probit/MNLogit and the count models, each from its design matrix; as a linear transform (task_type TRANSFORM): sklearn.decomposition.PCA/IncrementalPCA/SparsePCA, pyspark.ml PCAModel/DCT and random-projection LSH.
 - Coverage notes: exact for coefficients and intercept. Probability output is available when the body task_type is binary or multiclass classification. weight_covariance and noise_precision carry the Bayesian posterior and are optional.
 - Lowering notes: keep the source framework's coefficient layout — 1-D for regression and binary classification, 2-D [n_classes, n_features] for multiclass — and let n_outputs follow from it.
 - Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required.

@@ -10,9 +10,9 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **1.1** `ModelMetadata.format_version` must be a valid semver string in `MAJOR.MINOR.PATCH` form. *Error.*
 
-**1.2** Before 1.0 (MAJOR 0), a model must declare the validator's MAJOR.MINOR exactly, any PATCH. Another MINOR may number its fields differently, so a model declaring one cannot be read at all, whatever verification cases it carries. *Error.*
+**1.2** A model must declare the validator's MAJOR, and before 1.0 (MAJOR 0) a MINOR no older than 0.6, the oldest whose field numbers the format keeps. A model declaring an older MINOR or another MAJOR may number its fields differently, so it cannot be read at all, whatever verification cases it carries. *Error.*
 
-**1.3** From 1.0, a model declaring the validator's MAJOR at the same or an older MINOR is read, an older MINOR with the meaning it had. A model declaring a newer MINOR, or another MAJOR, may use fields the validator cannot see: when it carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
+**1.3** A model declaring the validator's MAJOR at the same or an older MINOR (back to 0.6) is read, an older MINOR with the meaning it had. A model declaring a newer MINOR may use fields the validator cannot see: when it carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
 
 ---
 
@@ -85,7 +85,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 ## 6. Top-Level Graph Namespace
 
-**6.1** All names in the top-level scope must be unique. This includes: every `InputSpec.name`, every `Feature.name` (after expansion), and every `NodeOutput.name` of top-level nodes (after expansion). *Error.*
+**6.1** All names in the top-level scope must be unique. This includes every `InputSpec.name` and every `NodeOutput.name` of top-level nodes (after expansion). A `Feature.name` is not a name in the scope: it names a field of its input, and need only be unique among that input's features (4.1). *Error.*
 
 **6.2** Every `Node.name` at the top level must be unique within the top-level scope. *Error.*
 
@@ -124,6 +124,14 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **8.7** When a node has a structured body (Tree, TreeEnsemble, Linear, NaiveBayes, Clustering, SVM, NeuralNetwork, AnomalyDetection), `Node.domain` must be `omle.ml`. *Error.*
 
 **8.8** When a node has a `composite` body, `Node.domain` and `Node.op` are advisory labels. *No validation required.*
+
+**8.9** When a `NodeInput` sets `NameRef.field`, the value it names must have shape `[N, D]` and name its columns: a `NodeOutput` with `field_names`, or an `InputSpec` with named features. The field must occur exactly once among those names. An `[N]` value has no field to reference, even when its `NodeOutput` gives one `field_names` entry: that entry labels the column, and a reference to the value is the whole value. *Error.*
+
+**8.10** A field reference resolves to the named column: an `[N]` value with the referenced value's dtype, contributing one slot to the node's inputs. *Definition.*
+
+**8.11** A field reference makes the node depend on the node producing the referenced value, for 8.3 and 8.4. *Definition.*
+
+**8.12** A `NodeOutput.field_names` entry that occurs more than once in the same output cannot be referenced by field. *Warning.*
 
 ---
 
@@ -209,11 +217,15 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **11.16** An internal output that is neither consumed by a later internal node nor published via output aliases (or direct name match). *Warning.*
 
+### Field References
+
+**11.17** The `Node.inputs` of a node with a `composite` body must reference whole values: none may set `NameRef.field`. Internal nodes read fields of the values the composite inherits, which keep their field names across the boundary. *Error.*
+
 ---
 
 ## 12. Expressions
 
-**12.1** Every `Expression.ref` (a `NameRef`) must resolve to a value in the current scope. The referenced value may be a column `[N]`, a matrix `[N, F]`, or a higher-rank tensor whose first dimension is `N`. When `NameRef.field` is set, it must name one field within a matrix-like value. *Error.*
+**12.1** Every `Expression.ref` (a `NameRef`) must resolve to a value in the current scope. The referenced value may be a column `[N]`, a matrix `[N, F]`, or a higher-rank tensor whose first dimension is `N`. When `NameRef.field` is set, it must name one field within a matrix-like value, as 8.9 requires of a `NodeInput`, and the reference is that `[N]` column (8.10). *Error.*
 
 **12.2** Every `Apply.function` name must resolve to a function in an imported function namespace or in `OMLEModel.functions`. *Error.*
 
@@ -288,6 +300,8 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 ## 16. Structured Implementations
 
+**16.0.1** `task_type = TRANSFORM` is defined for Linear only: on any other structured body it is an error. *Error.*
+
 ### 16.1 Tree
 
 **16.1.1** Array lengths for `node_kind`, `split_feature`, `split_threshold`, `split_op`, `category_set_offset`, `category_set_count`, `default_child`, `leaf_value` must equal `num_nodes` where the field is populated. *Error.*
@@ -329,6 +343,12 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **16.3.3** When `intercept` is set, its shape must be `[]` (scalar), `[1]`, or `[num_outputs]` matching coefficients. *Error.*
 
 **16.3.4** When `post_transform` is set, the transform must be compatible with the output semantics. *Error.*
+
+**16.3.5** `task_type` must be set (not `TASK_TYPE_UNSPECIFIED`). *Error.* A document declaring a 0.6 version is exempt: there a Linear with `task_type` unset whose outputs have role `TRANSFORMED_VALUE` or none is a `TRANSFORM` (16.3.6 applies), and any other has no task-type rule.
+
+**16.3.6** A Linear whose `task_type` is `TRANSFORM` is a linear transform: it gives exactly one output, of role `TRANSFORMED_VALUE` (an unset role resolves to it, by the `linear_task` role rule) with no `binding`, and has no `post_transform` other than `IDENTITY`, no `weight_covariances` and no `noise_precision`. *Error.*
+
+**16.3.7** A Linear whose `task_type` is not `TRANSFORM` gives no output of role `TRANSFORMED_VALUE` (an unset role resolves to `PREDICTION`). *Error.*
 
 ### 16.4 NaiveBayes
 
@@ -417,6 +437,12 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **19.3** Validators must process the model recursively, applying scope-local rules at each composite level. *Definition.*
 
 **19.4** Validators should produce diagnostic output identifying the offending field path, scope, and rule number when reporting errors or warnings. *Recommended.*
+
+**19.5** A `Node.metadata` key beginning `omle.` must be one the format defines (`omle.source.framework`, `omle.source.class`, `omle.source.step`), and its value must not be empty. *Warning.*
+
+**19.6** When a node sets `omle.source.framework`, the value should be the `name` of one of `ModelMetadata.source_frameworks`. *Warning.*
+
+**19.7** `Node.metadata` never changes what a node computes: a consumer must give the same results with every entry removed. *Definition.*
 
 ---
 
