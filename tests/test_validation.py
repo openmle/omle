@@ -29,7 +29,7 @@ from omle import (
 
 def _minimal_valid_model() -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.6.0", name="test"),
+        metadata=ModelMetadata(format_version="0.7.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=[OutputSpec(name="X", role=OutputRole.PREDICTION)],
     )
@@ -460,7 +460,7 @@ def _tree_model(default_child, children_index=(1, 2), kinds=None, ensemble=False
         node.tree_ensemble = TreeEnsemble(trees=[tree])
     else:
         node.tree = tree
-    return OMLEModel(metadata=ModelMetadata(format_version="0.6.0", name="test"),
+    return OMLEModel(metadata=ModelMetadata(format_version="0.7.0", name="test"),
                      inputs=[InputSpec(name="X")],
                      outputs=[OutputSpec(name="y", role=OutputRole.PREDICTION)],
                      nodes=[node])
@@ -510,3 +510,221 @@ def test_tree_branch_with_nowhere_to_go():
                                children_offset=[0], children_count=[0])
     errors = _walk_errors(model)
     assert len(errors) == 1 and "no children and no default_child" in errors[0]
+
+
+# ── field references (rules 8.9-8.12, 11.17) ──────────────────────────────────
+
+def _imputed_model(*readers, field_names=("a_i", "b_i", "c_i")):
+    """Inputs a, b, c; node "imp" writing "m" [N, 3] with field_names; then
+    readers."""
+    from omle import NameRef  # noqa: F401  (used by callers)
+    col = TensorType(dtype=DataType.FLOAT64, shape=[-1])
+    return OMLEModel(
+        metadata=ModelMetadata(format_version="0.7.0", name="t"),
+        inputs=[InputSpec(name=n, type=col) for n in ("a", "b", "c")],
+        nodes=[Node(name="imp", inputs=[NodeInput(name=n) for n in ("a", "b", "c")],
+                    outputs=[NodeOutput(name="m", field_names=list(field_names),
+                                        type=TensorType(dtype=DataType.FLOAT64,
+                                                        shape=[-1, 3]))]),
+               *readers],
+        outputs=[OutputSpec(name="y")],
+    )
+
+
+def _reader(*refs, name="r", out="y"):
+    from omle import NameRef
+    return Node(name=name, inputs=[NodeInput(name=NameRef(value=v, field=f)) for v, f in refs],
+                outputs=[NodeOutput(name=out)])
+
+
+def _messages(result):
+    return [str(e) for e in result.errors]
+
+
+def test_field_reference_names_a_column():
+    result = validate(_imputed_model(_reader(("m", "b_i"), ("m", "c_i"))))
+    assert result.is_valid, str(result)
+
+
+def test_field_reference_to_a_missing_column():
+    result = validate(_imputed_model(_reader(("m", "z"))))
+    assert any("no column of that name" in m and "8.9" in m for m in _messages(result))
+
+
+def test_field_reference_to_a_column_value():
+    # An [N] value has no fields, even its own name.
+    result = validate(_imputed_model(_reader(("a", "a"))))
+    assert any("is an [N] value" in m for m in _messages(result))
+
+
+def test_field_reference_to_a_duplicated_name():
+    result = validate(_imputed_model(_reader(("m", "b_i")),
+                                     field_names=("a_i", "b_i", "b_i")))
+    assert any("given to 2 columns" in m for m in _messages(result))
+    assert any("8.12" in str(w) for w in result.warnings)
+
+
+def test_field_reference_to_an_unknown_value():
+    result = validate(_imputed_model(_reader(("nope", "x"))))
+    assert any("no value 'nope'" in m for m in _messages(result))
+
+
+def test_field_reference_to_a_matrix_inputs_feature():
+    from omle import NameRef
+    model = _minimal_valid_model()
+    model.inputs = [_matrix_input(Feature(name="age", index=0), Feature(name="inc", index=1),
+                                  width=2)]
+    model.nodes = [Node(name="r", inputs=[NodeInput(name=NameRef(value="X", field="inc"))],
+                        outputs=[NodeOutput(name="y")])]
+    model.outputs = [OutputSpec(name="y")]
+    assert validate(model).is_valid, str(validate(model))
+    model.nodes[0].inputs[0].name.field = "height"
+    assert any("no column of that name" in m for m in _messages(validate(model)))
+
+
+def test_composite_inputs_are_whole_values():
+    from omle import CompositeNode, NameRef
+    inner = _reader(("m", "b_i"))
+    whole = Node(name="stage", inputs=[NodeInput(name="m")], outputs=[NodeOutput(name="y")],
+                 composite=CompositeNode(nodes=[inner]))
+    assert validate(_imputed_model(whole)).is_valid, str(validate(_imputed_model(whole)))
+
+    field = Node(name="stage", inputs=[NodeInput(name=NameRef(value="m", field="b_i"))],
+                 outputs=[NodeOutput(name="y")],
+                 composite=CompositeNode(nodes=[_reader(("m", "b_i"))]))
+    assert any("11.17" in m for m in _messages(validate(_imputed_model(field))))
+
+
+def test_composite_alias_keeps_the_field_names():
+    from omle import CompositeNode, NameAlias
+    stage = Node(name="stage", inputs=[NodeInput(name="m")], outputs=[NodeOutput(name="y")],
+                 composite=CompositeNode(input_aliases=[NameAlias(from_name="m", to_name="w")],
+                                         nodes=[_reader(("w", "c_i"))]))
+    assert validate(_imputed_model(stage)).is_valid
+
+
+def test_expression_field_reference():
+    from omle import Apply, Attribute, NameRef
+    expr = Expression(apply=Apply(function="sub", arguments=[
+        Expression(ref=NameRef(value="m", field="a_i")),
+        Expression(ref=NameRef(value="m", field="nope"))]))
+    node = Node(name="d", inputs=[NodeInput(name="m")], outputs=[NodeOutput(name="y")],
+                attributes=[Attribute(name="expr", expr=expr)])
+    result = validate(_imputed_model(node), use_registry=False)
+    assert any("'m' field 'nope'" in m for m in _messages(result))
+
+
+def test_take_slots_names_are_its_inputs_columns():
+    from omle import Attribute
+    def take(*names):
+        return Node(name="t", domain="omle.core", op="TakeSlots",
+                    inputs=[NodeInput(name="m"), NodeInput(name="a")],
+                    outputs=[NodeOutput(name="y")],
+                    attributes=[Attribute(name="names", strings=list(names))])
+    ok = validate(_imputed_model(take("c_i", "a")), use_registry=False)
+    assert ok.is_valid, str(ok)
+    bad = validate(_imputed_model(take("z")), use_registry=False)
+    assert any("TakeSlots name 'z' names no column" in m for m in _messages(bad))
+
+
+# ── task types and node metadata (rules 16.0.1, 16.3.5-16.3.7, 19.5, 19.6) ──
+
+def _linear_model(task, *, outputs=None, post=None, metadata=None, frameworks=(),
+                  format_version="0.7.0"):
+    """Input x [N, 2] → a Linear node "lin" writing "y"."""
+    from omle import Linear, PostTransform, SourceFramework
+    return OMLEModel(
+        metadata=ModelMetadata(format_version=format_version, name="t",
+                               source_frameworks=[SourceFramework(name=f) for f in frameworks]),
+        inputs=[InputSpec(name="x", type=TensorType(dtype=DataType.FLOAT64, shape=[-1, 2]))],
+        nodes=[Node(name="lin", domain="omle.ml", op="Linear", inputs=[NodeInput(name="x")],
+                    outputs=outputs or [NodeOutput(name="y")],
+                    metadata=dict(metadata or {}),
+                    linear=Linear(task_type=task, coefficients=TensorRef(id="w"),
+                                  post_transform=post or PostTransform.POST_TRANSFORM_UNSPECIFIED))],
+        outputs=[OutputSpec(name="y")],
+    )
+
+
+def _warnings(result):
+    return [str(w) for w in result.warnings]
+
+
+def test_a_transform_linear_is_valid():
+    from omle import TaskType
+    for role in (OutputRole.TRANSFORMED_VALUE, OutputRole.OUTPUT_ROLE_UNSPECIFIED):
+        model = _linear_model(TaskType.TRANSFORM, outputs=[NodeOutput(name="y", role=role)])
+        result = validate(model, use_registry=False)
+        assert result.is_valid, str(result)
+
+
+def test_a_linear_needs_a_task_type():
+    from omle import TaskType
+    result = validate(_linear_model(TaskType.TASK_TYPE_UNSPECIFIED), use_registry=False)
+    assert any("16.3.5" in m for m in _messages(result))
+
+
+def test_a_0_6_linear_without_a_task_type_is_a_transform():
+    """0.6 wrote a linear transform with task_type unspecified: a 0.6 document
+    is read with 0.6's meaning, as a TRANSFORM, and checked as one."""
+    from omle import PostTransform, TaskType
+    for role in (OutputRole.TRANSFORMED_VALUE, OutputRole.OUTPUT_ROLE_UNSPECIFIED):
+        model = _linear_model(TaskType.TASK_TYPE_UNSPECIFIED, format_version="0.6.2",
+                              outputs=[NodeOutput(name="y", role=role)])
+        result = validate(model, use_registry=False)
+        assert result.is_valid, str(result)
+    model = _linear_model(TaskType.TASK_TYPE_UNSPECIFIED, format_version="0.6.2",
+                          outputs=[NodeOutput(name="y")], post=PostTransform.SOFTMAX)
+    assert any("post_transform" in m for m in _messages(validate(model, use_registry=False)))
+    # A 0.6 Linear whose output is a prediction had no task_type rule in 0.6.
+    model = _linear_model(TaskType.TASK_TYPE_UNSPECIFIED, format_version="0.6.2",
+                          outputs=[NodeOutput(name="y", role=OutputRole.PREDICTION)])
+    assert validate(model, use_registry=False).is_valid
+
+
+def test_a_transform_linear_predicts_nothing():
+    from omle import OutputBinding, PostTransform, TaskType
+    two = [NodeOutput(name="y", role=OutputRole.TRANSFORMED_VALUE),
+           NodeOutput(name="p", role=OutputRole.PROBABILITY)]
+    for model, expected in [
+        (_linear_model(TaskType.TRANSFORM, outputs=two), "exactly one output"),
+        (_linear_model(TaskType.TRANSFORM, outputs=[NodeOutput(name="y", role=OutputRole.PREDICTION)]),
+         "not PREDICTION"),
+        (_linear_model(TaskType.TRANSFORM, outputs=[NodeOutput(
+            name="y", role=OutputRole.TRANSFORMED_VALUE, binding=OutputBinding(target_name="t"))]),
+         "no binding"),
+        (_linear_model(TaskType.TRANSFORM, post=PostTransform.SIGMOID), "not SIGMOID"),
+    ]:
+        msgs = _messages(validate(model, use_registry=False))
+        assert any(expected in m and "16.3.6" in m for m in msgs), (expected, msgs)
+
+
+def test_a_model_linear_gives_no_transformed_value():
+    from omle import TaskType
+    model = _linear_model(TaskType.REGRESSION,
+                          outputs=[NodeOutput(name="y", role=OutputRole.TRANSFORMED_VALUE)])
+    assert any("16.3.7" in m for m in _messages(validate(model, use_registry=False)))
+
+
+def test_transform_is_for_linear_only():
+    from omle import TaskType, Tree
+    node = Node(name="t", domain="omle.ml", op="Tree", inputs=[NodeInput(name="x")],
+                outputs=[NodeOutput(name="y")], tree=Tree(task_type=TaskType.TRANSFORM))
+    model = _linear_model(TaskType.TRANSFORM)
+    model.nodes.append(node)
+    assert any("16.0.1" in m for m in _messages(validate(model, use_registry=False)))
+
+
+def test_source_metadata():
+    from omle import TaskType
+    good = {"omle.source.framework": "scikit-learn",
+            "omle.source.class": "sklearn.decomposition.PCA", "omle.source.step": "pca",
+            "vendor.note": "free"}
+    result = validate(_linear_model(TaskType.TRANSFORM, metadata=good, frameworks=["scikit-learn"]),
+                      use_registry=False)
+    assert result.is_valid and not _warnings(result), str(result)
+    for meta, rule in [({"omle.sauce": "x"}, "19.5"), ({"omle.source.class": ""}, "19.5"),
+                       ({"omle.source.framework": "spark ml"}, "19.6")]:
+        result = validate(_linear_model(TaskType.TRANSFORM, metadata=meta, frameworks=["scikit-learn"]),
+                          use_registry=False)
+        assert result.is_valid and any(rule in w for w in _warnings(result)), (meta, str(result))

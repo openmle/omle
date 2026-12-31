@@ -1,6 +1,6 @@
 {
   "name": "omle.ml",
-  "version": "0.3",
+  "version": "0.4",
   "description": "ML model operators for OMLE.",
   "operators": [
     {
@@ -104,7 +104,7 @@
       "category": "linear",
       "kind": "structured",
       "body_type": "linear",
-      "summary": "Linear regressor or linear classifier.",
+      "summary": "Linear regressor, linear classifier, or linear transform.",
       "inputs": [
         {
           "name": "xs",
@@ -118,7 +118,7 @@
       "outputs": [
         {
           "name": "prediction",
-          "role_rule": "PREDICTION",
+          "role_rule": "linear_task",
           "type_rule": "derived_from_body",
           "shape_rule": "derived_from_body",
           "measure_level_rule": "derived_from_body"
@@ -144,12 +144,13 @@
       "doc": "Structured body fields are defined by the Linear proto message. The model consumes the flattened slot sequence formed by concatenating all input tensors in input order. Probability output is available when the body task_type is binary or multiclass classification.",
       "attributes": [],
       "validation_rules": [
+        "With task_type TRANSFORM the node is a linear transform, y = x · coefficientsᵀ + intercept: its one output, prediction, has role TRANSFORMED_VALUE and no binding; there is no probability or score output, no post_transform other than IDENTITY, and no weight_covariances or noise_precision.",
         "A classifier gives probability when its post_transform makes probabilities (SIGMOID, SOFTMAX), or score, the raw decision values, when it has none (no post_transform): one of the two, after prediction. With score, a binary classifier predicts class 1 when its one decision value d > 0, and a multiclass one the class with the largest, a tie going to the smaller class.",
         "Each input in xs must have leading row dimension N.",
         "The linear body coefficient layout is resolved against the flattened slot sequence formed by concatenating all inputs in order."
       ],
       "converter_notes": [
-        "Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel; statsmodels OLS/WLS/GLS/RLM/QuantReg, GLM/GEE/GLMGam (the inverse link as post_transform where one exists, else a Derive after the node), Logit/Probit/MNLogit and the count models, each from its design matrix.",
+        "Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel; statsmodels OLS/WLS/GLS/RLM/QuantReg, GLM/GEE/GLMGam (the inverse link as post_transform where one exists, else a Derive after the node), Logit/Probit/MNLogit and the count models, each from its design matrix; as a linear transform (task_type TRANSFORM): sklearn.decomposition.PCA/IncrementalPCA/SparsePCA, pyspark.ml PCAModel/DCT and random-projection LSH.",
         "Coverage notes: exact for coefficients and intercept. Probability output is available when the body task_type is binary or multiclass classification. weight_covariance and noise_precision carry the Bayesian posterior and are optional.",
         "Lowering notes: keep the source framework's coefficient layout \u2014 1-D for regression and binary classification, 2-D [n_classes, n_features] for multiclass \u2014 and let n_outputs follow from it.",
         "Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required."

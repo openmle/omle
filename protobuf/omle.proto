@@ -6,7 +6,7 @@ package omle;
 // OMLE: Open Machine Learning Exchange
 // ============================================================
 //
-// Format version: 0.6.2
+// Format version: 0.7.0
 //
 // This is the one place the format version is written in this file; every
 // "this version" below means it. Producers record it in
@@ -249,16 +249,16 @@ message ModelMetadata {
   // schema version targeted by the model document, in MAJOR.MINOR.PATCH
   // form.
   //
-  // Before 1.0 (MAJOR 0), every MINOR may change anything, field numbers
-  // included, and says nothing about reading another MINOR. A consumer
-  // implements exactly one MINOR and must refuse a document declaring any
-  // other: decoding it against another MINOR's field numbers can put values in
+  // Before 1.0 (MAJOR 0), a MINOR may change anything, field numbers
+  // included. 0.6 is the oldest MINOR whose field numbers this format keeps:
+  // a consumer must refuse a document declaring an older one, or another
+  // MAJOR, since decoding it against these field numbers can put values in
   // the wrong fields without any error. This check comes before anything
   // else, the rules below included.
   //
-  // From 1.0, a consumer "implements" a version when it implements that MAJOR
-  // at that MINOR or a newer one. It reads a document of an older MINOR with
-  // the meaning that MINOR gave it: a MINOR that changes what something an
+  // A consumer "implements" a version of its own MAJOR whose MINOR is its own
+  // or an older one (before 1.0, back to 0.6). It reads a document of an older
+  // MINOR with the meaning that MINOR gave it: a MINOR that changes what something an
   // older document can contain means must say how a consumer reads the older
   // document, keyed on the version it declares, and consumers must do so. An
   // older document therefore loads without any warning. A newer MINOR may use
@@ -485,6 +485,10 @@ enum TaskType {
 
   // Anomaly or novelty detection.
   ANOMALY_DETECTION = 5;
+
+  // A transform: the body maps its input to new columns and predicts no
+  // target, as a PCA projection does. Defined for Linear only.
+  TRANSFORM = 6;
 }
 
 // High-level semantic role of an output value.
@@ -833,6 +837,14 @@ message NameRange {
 // A matrix input with features is processed as a whole: a downstream node
 // referring to it sees its processed value, columns without a feature
 // unchanged.
+//
+// A feature's policies describe how the model reads its inputs, not a step
+// of the model: there is no name for the value before them and none for the
+// value after. A source framework's imputation step (a fitted imputer, one
+// whose result has its own name, one whose input other steps also read, or
+// one applied to a value that is not a model input) is an Imputer or
+// KNNImputer node. See "Feature Policies and Imputer Nodes" in
+// docs/README.md.
 message Feature {
   // Policy applied when an input feature is missing.
   enum MissingValuePolicy {
@@ -1698,7 +1710,18 @@ message DefineFunction {
 // upstream value.
 //
 // When name.field is set, the reference resolves to exactly one named
-// field within the referenced upstream value.
+// field within the referenced upstream value: one column of a value of
+// shape [N, D] that names its columns. The upstream value names them in
+// NodeOutput.field_names, or, for a model input, in its features' names
+// (InputSpec.features). The field must occur exactly once among those
+// names. The column it names is an [N] value with the upstream value's
+// dtype; it contributes one slot to the node's inputs. A value of rank
+// three or more has no fields a reference can name.
+//
+// A field reference is how a node reads one column of a multi-column
+// value, such as one output column of an operator given several inputs:
+// it needs no TakeSlots node. The node depends on the node producing the
+// upstream value, as with a whole-value reference.
 //
 // NodeInput itself does not perform multi-field projection. If a node
 // needs multiple named fields from one parent value, they should be
@@ -1782,10 +1805,15 @@ message NodeOutput {
   // trailing column dimension D.
   //
   // For shape [N], this field may be omitted or contain exactly one name.
+  // That name labels the column, for example where an operator that combines
+  // columns names its output's columns. It is not a field a reference can
+  // name: a reference to an [N] value is the whole value. An [N] input's
+  // column label is its name.
   //
   // For higher-rank outputs, this field applies only to the last dimension.
   // A NameRef.field may refer to one of these names only when the referenced
-  // value exposes field_names.
+  // value exposes field_names, has shape [N, D], and the name occurs exactly
+  // once in them.
   repeated string field_names = 8;
 
   // Extra output metadata.
@@ -1974,7 +2002,8 @@ message Node {
   //
   // Each referenced value must resolve in the current namespace. When a
   // named field is referenced, the referenced upstream value must expose
-  // that field name.
+  // that field name (see NodeInput). A composite's inputs are whole values:
+  // its internal nodes read fields of what it inherits.
   //
   // Structured node bodies interpret positional indices against this
   // expanded input list.
@@ -2015,6 +2044,28 @@ message Node {
   }
 
   // Extra node metadata.
+  //
+  // Informational only: no entry changes what the node computes, and a
+  // consumer may ignore every one. Keys beginning "omle." are reserved for
+  // the ones this format defines:
+  //
+  // - "omle.source.framework": the framework of the source step this node
+  //   was converted from, one of ModelMetadata.source_frameworks' names,
+  //   e.g. "scikit-learn" or "spark ml"
+  // - "omle.source.class": the fully qualified class of that step, by its
+  //   public path, e.g. "sklearn.decomposition.PCA" or
+  //   "org.apache.spark.ml.feature.PCAModel"
+  // - "omle.source.step": the step's name in its source pipeline, e.g. a
+  //   scikit-learn step path ("preprocessor__num__imputer") or a Spark
+  //   stage uid
+  //
+  // A step converted to several nodes gives each of them the same entries;
+  // a node that comes from no source step (a Cast the producer adds
+  // between steps) carries none. A composite holding a ColumnTransformer
+  // or another container carries that container's entries, and its
+  // internal nodes their own steps'.
+  // Other keys are free for producers, preferably under their own prefix
+  // (e.g. "omle_convert.").
   map<string, string> metadata = 100;
 }
 
@@ -2443,6 +2494,16 @@ message TreeEnsemble {
 // linear classification, generalized linear style models, and Bayesian
 // linear regression models whose output is computed from coefficients,
 // intercept, and an optional post-transform.
+//
+// A Linear whose task_type is TRANSFORM is a linear transform, not a
+// model: y = x · coefficientsᵀ + intercept, one output column per
+// coefficient row, such as a PCA projection, a DCT, or a random
+// projection. It predicts no target: its one output has role
+// TRANSFORMED_VALUE (which an unset role resolves to) and no binding, and
+// it has no post_transform other than IDENTITY, no weight_covariances or
+// noise_precision, and no probability or score output. Which source step
+// it came from is recorded, like any node's, in Node.metadata (see
+// "omle.source.class").
 message Linear {
   // High-level task type of the linear model.
   //
@@ -2451,6 +2512,9 @@ message Linear {
   // - BINARY
   // - MULTICLASS
   // - ANOMALY_DETECTION
+  // - TRANSFORM: a linear transform (see above)
+  //
+  // Must be set: TASK_TYPE_UNSPECIFIED is not a valid Linear task.
   //
   // For BINARY and MULTICLASS, class ordering and label semantics are
   // defined by the corresponding Target.class_labels. Structured model

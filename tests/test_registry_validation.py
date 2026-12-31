@@ -19,6 +19,7 @@ from omle import (
     OutputRole,
     OutputSpec,
     Scalar,
+    TaskType,
     Tensor,
     TensorEntry,
     TensorRef,
@@ -113,7 +114,7 @@ def test_function_registry_resolve_unknown():
 
 def _base_model(**kwargs) -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.6.0", name="test"),
+        metadata=ModelMetadata(format_version="0.7.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=kwargs.pop("outputs", [OutputSpec(name="X", role=OutputRole.PREDICTION)]),
         **kwargs,
@@ -258,7 +259,8 @@ def test_ml_linear_with_body_passes():
         nodes=[Node(name="clf", domain="omle.ml", op="Linear",
                     inputs=[NodeInput(name="X")],
                     outputs=[NodeOutput(name="y")],
-                    linear=Linear(coefficients=TensorRef(id="coef")))],
+                    linear=Linear(task_type=TaskType.REGRESSION,
+                                  coefficients=TensorRef(id="coef")))],
         outputs=[OutputSpec(name="y")],
     )
     result = validate(model)
@@ -1029,7 +1031,7 @@ def test_function_body_valid_call():
 def _cast_model(n_in: int, n_out: int):
     from omle import DataType, TensorType
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.6.1", name="test"),
+        metadata=ModelMetadata(format_version="0.7.0", name="test"),
         operator_imports=[NamespaceImport(namespace="omle.core", version="0.4")],
         inputs=[InputSpec(name=f"x{k}", type=TensorType(dtype=DataType.FLOAT32, shape=[-1]))
                 for k in range(n_in)],

@@ -9,6 +9,9 @@ Structural rules (always checked):
   - No cycles in the node graph (DAG check)
   - Probability output binding alignment
   - (role, binding) uniqueness per node
+  - Field references (8.9, 8.12, 11.17): a NameRef.field names one column of
+    an [N, D] value; a composite's inputs are whole values; TakeSlots names
+    are its inputs' column names
   - verification: TensorRef ids resolve to tensor_entries; inner tensor names
     match model inputs/outputs; tolerance atol/rtol >= 0
   - warmup: TensorRef ids resolve; repeat not negative
@@ -33,8 +36,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ._format import FORMAT_VERSION, is_supported_format, parse_format_version
-from .ir.enums import OutputRole, TargetKind
+from ._format import (
+    FORMAT_VERSION,
+    OLDEST_FORMAT_VERSION,
+    is_readable_format,
+    is_supported_format,
+    parse_format_version,
+)
+from .ir.enums import OutputRole, PostTransform, TargetKind, TaskType
 from .ir.expression import Apply, Expression
 from .ir.function import DefineFunction
 from .ir.model import OMLEModel
@@ -100,6 +109,7 @@ class ModelValidator:
         self._check_features(model, result)
         self._check_outputs(model, result)
         self._check_nodes(model, result)
+        self._check_field_refs(model, result)
         self._check_tensor_entries(model, result)
         self._check_functions(model, result)
         self._check_verification(model, result)
@@ -141,13 +151,16 @@ class ModelValidator:
         elif parse_format_version(fv) is None:
             r.error("metadata.format_version",
                     f"format_version {fv!r} is not a MAJOR.MINOR.PATCH version")
-        elif not is_supported_format(fv) and parse_format_version(FORMAT_VERSION)[0] == 0:
-            # Before 1.0 another MINOR may have renumbered fields: this document
-            # was decoded against the wrong field numbers, so nothing else
-            # about it can be trusted, verification cases included.
+        elif not is_readable_format(fv):
+            # Older than the oldest format whose field numbers this one keeps,
+            # or another MAJOR: this document was decoded against the wrong
+            # field numbers, so nothing else about it can be trusted,
+            # verification cases included.
             r.error("metadata.format_version",
-                    f"format_version {fv} is not {FORMAT_VERSION}: before 1.0 a "
-                    f"consumer reads only its own MINOR")
+                    f"format_version {fv} cannot be read by this library "
+                    f"({FORMAT_VERSION}), which reads {OLDEST_FORMAT_VERSION} "
+                    f"through {FORMAT_VERSION} (and newer MINORs of its MAJOR); "
+                    f"re-export the model")
         elif not is_supported_format(fv) and not model.verification:
             # An advisory, not an error, and only when the model carries nothing
             # that could settle the question. A model with verification cases
@@ -294,7 +307,250 @@ class ModelValidator:
             self._check_node_outputs_unique(node, i, r)
             self._check_tree_bodies(node, f"nodes[{i}]({node.name!r})", r)
 
+        sources = {f.name for f in model.metadata.source_frameworks}
+        # A 0.6 document wrote a linear transform with task_type unspecified
+        # (rule 16.3.5 is 0.7's): see _check_task_types.
+        fv = parse_format_version(model.metadata.format_version)
+        before_0_7 = fv is not None and fv[:2] < (0, 7)
+        for npath, node in self._walk_nodes(model.nodes):
+            npath = f"{npath}({node.name!r})"
+            self._check_task_types(node, npath, r, before_0_7)
+            self._check_node_metadata(node, npath, sources, r)
         self._check_dag(model.nodes, r)
+
+    # ── task types (rules 16.0.1, 16.3.5 - 16.3.7) ───────────────────────────
+
+    _TRANSFORM_ROLES = (OutputRole.TRANSFORMED_VALUE, OutputRole.OUTPUT_ROLE_UNSPECIFIED)
+
+    @staticmethod
+    def _check_task_types(node: Node, path: str, r: ValidationResult,
+                          before_0_7: bool = False) -> None:
+        for key in ("tree", "tree_ensemble", "naive_bayes", "clustering", "svm",
+                    "neural_network", "anomaly_detection"):
+            body = getattr(node, key)
+            if body is None:
+                continue
+            tasks = [(f"{path}.{key}", getattr(body, "task_type", None))]
+            if key == "tree_ensemble":
+                tasks += [(f"{path}.{key}.trees[{t}]", getattr(tree, "task_type", None))
+                          for t, tree in enumerate(body.trees)]
+            for bpath, task in tasks:
+                if task == TaskType.TRANSFORM:
+                    r.error(f"{bpath}.task_type",
+                            "task_type TRANSFORM is defined for Linear only (rule 16.0.1)")
+        lin = node.linear
+        if lin is None:
+            return
+        lpath = f"{path}.linear"
+        task = lin.task_type
+        if task == TaskType.TASK_TYPE_UNSPECIFIED and before_0_7:
+            # 0.6 left task_type optional and wrote a linear transform without
+            # one: a Linear whose outputs are transformed values (or have no
+            # role) is a TRANSFORM; any other had no task_type rule in 0.6.
+            if not all(o.role in ModelValidator._TRANSFORM_ROLES for o in node.outputs):
+                return
+            task = TaskType.TRANSFORM
+        if task == TaskType.TASK_TYPE_UNSPECIFIED:
+            r.error(f"{lpath}.task_type",
+                    "a Linear's task_type must be set; a linear transform is TRANSFORM (rule 16.3.5)")
+            return
+        if task != TaskType.TRANSFORM:
+            for k, out in enumerate(node.outputs):
+                if out.role == OutputRole.TRANSFORMED_VALUE:
+                    r.error(f"{path}.outputs[{k}].role",
+                            f"a {lin.task_type.name} Linear gives no TRANSFORMED_VALUE output; "
+                            "a linear transform has task_type TRANSFORM (rule 16.3.7)")
+            return
+        if len(node.outputs) != 1:
+            r.error(f"{path}.outputs",
+                    f"a TRANSFORM Linear gives exactly one output, not {len(node.outputs)} (rule 16.3.6)")
+        for k, out in enumerate(node.outputs):
+            if out.role not in ModelValidator._TRANSFORM_ROLES:
+                r.error(f"{path}.outputs[{k}].role",
+                        f"a TRANSFORM Linear's output has role TRANSFORMED_VALUE, not {out.role.name} "
+                        "(rule 16.3.6)")
+            b = out.binding
+            if b is not None and (b.target_name or b.values or b.rank or b.attributes):
+                r.error(f"{path}.outputs[{k}].binding",
+                        "a TRANSFORM Linear's output has no binding (rule 16.3.6)")
+        if lin.post_transform not in (PostTransform.POST_TRANSFORM_UNSPECIFIED, PostTransform.IDENTITY):
+            r.error(f"{lpath}.post_transform",
+                    f"a TRANSFORM Linear has no post_transform, not {lin.post_transform.name} (rule 16.3.6)")
+        for fld in ("weight_covariances", "noise_precision"):
+            if getattr(lin, fld) is not None:
+                r.error(f"{lpath}.{fld}", f"a TRANSFORM Linear has no {fld} (rule 16.3.6)")
+
+    # ── node metadata (rules 19.5, 19.6) ──────────────────────────────────────
+
+    SOURCE_KEYS = ("omle.source.framework", "omle.source.class", "omle.source.step")
+
+    @staticmethod
+    def _check_node_metadata(node: Node, path: str, sources: set, r: ValidationResult) -> None:
+        for key, value in node.metadata.items():
+            if not key.startswith("omle."):
+                continue
+            if key not in ModelValidator.SOURCE_KEYS:
+                r.warning(f"{path}.metadata[{key!r}]",
+                          f"{key!r} is not a key the format defines; 'omle.' keys are reserved (rule 19.5)")
+            elif not value:
+                r.warning(f"{path}.metadata[{key!r}]", f"{key!r} is empty (rule 19.5)")
+            elif key == "omle.source.framework" and value not in sources:
+                r.warning(f"{path}.metadata[{key!r}]",
+                          f"{value!r} is not one of metadata.source_frameworks (rule 19.6)")
+
+    # ── field references (rules 8.9-8.12, 11.17, 12.1) ─────────────────────────
+
+    @staticmethod
+    def _input_columns(spec) -> "tuple[bool, int, list[str]]":
+        """(is [N], width or -1, column names) of a model input."""
+        shape = spec.type.shape if spec.type is not None else []
+        if len(shape) <= 1:
+            return True, 1, [spec.name]
+        width = 1
+        for d in shape[1:]:
+            width = -1 if d < 0 or width < 0 else width * d
+        names = [""] * max(width, 0)
+        for feat in spec.features:
+            for k, nm in enumerate(feat.expand_names()):
+                col = feat.index + k
+                if col >= len(names):
+                    names.extend([""] * (col + 1 - len(names)))
+                names[col] = nm
+        return False, width, names
+
+    @staticmethod
+    def _output_columns(out) -> "tuple[bool | None, int, list[str]]":
+        """(is [N] (None: undeclared), width or -1, field_names) of a NodeOutput."""
+        if out.type is None:
+            return None, -1, list(out.field_names)
+        shape = out.type.shape
+        if len(shape) <= 1:
+            return True, 1, list(out.field_names)
+        width = 1
+        for d in shape[1:]:
+            width = -1 if d < 0 or width < 0 else width * d
+        return False, width, list(out.field_names)
+
+    def _check_field_refs(self, model: OMLEModel, r: ValidationResult) -> None:
+        """A field reference names one column of an [N, D] value that names its
+        columns (8.9); a composite's inputs are whole values (11.17); TakeSlots
+        names are its own inputs' column names. Only references with a field are
+        resolved here: the names of whole values are not checked."""
+        scope = {spec.name: self._input_columns(spec) for spec in model.inputs if spec.name}
+        self._check_field_scope(model.nodes, scope, "nodes", r)
+
+    def _check_field_scope(self, nodes, scope: dict, path: str, r: ValidationResult) -> None:
+        from .ir.types import NameRef
+
+        def check(ref, where: str) -> None:
+            if not isinstance(ref, NameRef) or not ref.field:
+                return
+            label = f"{ref.value!r} field {ref.field!r}"
+            if ref.value not in scope:
+                r.error(where, f"Field reference {label}: no value {ref.value!r} "
+                               "in this scope (rule 8.2)")
+                return
+            column, width, names = scope[ref.value]
+            if column:
+                r.error(where, f"Field reference {label}: {ref.value!r} is an [N] value, "
+                               "which has no fields (rule 8.9)")
+                return
+            count = names.count(ref.field)
+            if count != 1:
+                r.error(where, f"Field reference {label}: "
+                        + ("no column of that name" if count == 0 else
+                           f"the name is given to {count} columns") + " (rule 8.9)")
+                return
+            if width >= 0 and names.index(ref.field) >= width:
+                r.error(where, f"Field reference {label} is past the value's "
+                               f"{width} columns (rule 8.9)")
+
+        def walk_expr(e, where: str) -> None:
+            if e is None:
+                return
+            check(e.ref, where)
+            if e.apply is not None:
+                for arg in e.apply.arguments:
+                    walk_expr(arg, where)
+
+        def walk_pred(p, where: str) -> None:
+            if p is None:
+                return
+            if p.simple is not None:
+                check(p.simple.column, where)
+            if p.simple_set is not None:
+                check(p.simple_set.column, where)
+            if p.compound is not None:
+                for child in p.compound.predicates:
+                    walk_pred(child, where)
+
+        for i, node in enumerate(nodes or []):
+            npath = f"{path}[{i}]({node.name!r})"
+            if node.composite is not None:
+                local: dict = {}
+                alias = {a.from_name: a.to_name for a in node.composite.input_aliases}
+                for j, inp in enumerate(node.inputs):
+                    if inp.name is None:
+                        continue
+                    if inp.name.field:
+                        r.error(f"{npath}.inputs[{j}]",
+                                f"A composite's input names field {inp.name.field!r} of "
+                                f"{inp.name.value!r}: its inputs are whole values, and its "
+                                "internal nodes read their fields (rule 11.17)")
+                        continue
+                    if inp.name.value in scope:
+                        local[alias.get(inp.name.value, inp.name.value)] = scope[inp.name.value]
+                self._check_field_scope(node.composite.nodes, local,
+                                        f"{npath}.composite.nodes", r)
+            else:
+                for j, inp in enumerate(node.inputs):
+                    check(inp.name, f"{npath}.inputs[{j}]")
+                for attr in node.attributes:
+                    walk_expr(attr.expr, f"{npath}.attributes[{attr.name!r}]")
+                    walk_pred(attr.predicate, f"{npath}.attributes[{attr.name!r}]")
+                trees = ([node.tree] if node.tree is not None else []) + (
+                    list(node.tree_ensemble.trees) if node.tree_ensemble is not None else [])
+                for t in trees:
+                    for cp in t.complex_predicates:
+                        walk_pred(cp.predicate, f"{npath}.complex_predicates")
+                if node.op == "TakeSlots" and node.domain in ("", "omle.core"):
+                    self._check_take_slot_names(node, scope, npath, r)
+            for j, out in enumerate(node.outputs):
+                if not out.name:
+                    continue
+                fn = [f for f in out.field_names if f]
+                dups = sorted({f for f in fn if fn.count(f) > 1})
+                if dups:
+                    r.warning(f"{npath}.outputs[{j}].field_names",
+                              f"Field names {dups} are given to more than one column, so "
+                              "no reference can name them (rule 8.12)")
+                scope[out.name] = self._output_columns(out)
+
+    @staticmethod
+    def _check_take_slot_names(node, scope: dict, npath: str, r: ValidationResult) -> None:
+        """TakeSlots names: each must name exactly one column of its own inputs.
+        Checked only when every input's columns are known."""
+        names_attr = next((a for a in node.attributes if a.name == "names"), None)
+        if names_attr is None or not names_attr.strings:
+            return
+        slots: list[str] = []
+        for inp in node.inputs:
+            if inp.name is None or inp.name.field or inp.name.value not in scope:
+                return
+            column, width, names = scope[inp.name.value]
+            if column or width == 1:
+                slots.append(names[0] if len(names) == 1 and names[0] else inp.name.value)
+            elif width < 0 or len(names) != width:
+                return
+            else:
+                slots.extend(names)
+        for nm in names_attr.strings:
+            count = slots.count(nm)
+            if count != 1:
+                r.error(f"{npath}.attributes['names']",
+                        f"TakeSlots name {nm!r} names "
+                        + ("no column" if count == 0 else f"{count} columns")
+                        + " of its inputs")
 
     # ── tree structure (rules 16.1.4 - 16.1.6) ────────────────────────────────
 

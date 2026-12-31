@@ -1,6 +1,6 @@
-# Composite Node Scoping Rules
+# Name Scoping and Resolution
 
-This document defines the precise semantic rules for how names are visible, resolved, extended, and published at `CompositeNode` boundaries, for the format version stated in the header of [`omle.proto`](../protobuf/omle.proto).
+This document defines the precise semantic rules for how names are visible, resolved, extended, and published, in the top-level scope and at `CompositeNode` boundaries, and how a field reference resolves to a column of a value in scope, for the format version stated in the header of [`omle.proto`](../protobuf/omle.proto).
 
 ## Overview
 
@@ -18,7 +18,7 @@ Composite scoping serves three purposes:
 
 OMLE defines a hierarchy of namespaces, one per scope:
 
-- The **top-level namespace** is the root scope. It is populated by the model's inputs, read through their features (`InputSpec` and its `Feature` declarations), and extended by the outputs of top-level nodes.
+- The **top-level namespace** is the root scope. It is populated by the model's inputs, read through their features (`InputSpec` and its `Feature` declarations), and extended by the outputs of top-level nodes. A feature adds no name: a matrix input's features name its fields (see Field References).
 
 - Each `CompositeNode` introduces a **local namespace**, distinct from the enclosing namespace. A local namespace is initialized from the composite's declared inputs and extended by the outputs of its internal nodes.
 
@@ -62,6 +62,37 @@ Internal nodes may not reference any other names. In particular, internal nodes 
 - Names in any other composite anywhere in the graph.
 
 A reference to a name that does not exist in the local namespace is a validation error.
+
+## Field References
+
+A `NameRef` with `field` set reads one named column of a value in the current namespace: an `[N, D]` value whose columns are named by `NodeOutput.field_names`, or a model input whose features name its columns. The reference is an `[N]` value with the referenced value's dtype. Field names are not names in any namespace: they are resolved against the value they belong to, so two values may have fields of the same name, and a field may share its name with a value.
+
+A composite's `Node.inputs` reference whole values only. A composite that needs one column of a value inherits the whole value, and its internal nodes read the field:
+
+```protobuf
+Node {
+  name: "derive_net"
+  inputs: [{ name: { value: "imputed" } }]
+  outputs: [NodeOutput { name: "net_capital" }]
+  body: {
+    composite: {
+      nodes: [
+        Node {
+          op: "Derive"
+          inputs: [
+            { name: { value: "imputed", field: "capital-gain_imputed" } },
+            { name: { value: "imputed", field: "capital-loss_imputed" } }
+          ]
+          outputs: [NodeOutput { name: "net_capital" }]
+          ...
+        }
+      ]
+    }
+  }
+}
+```
+
+Input and output aliases rename whole values; a value keeps its field names across the boundary.
 
 ## Output Publication
 
@@ -111,7 +142,7 @@ Both `input_aliases` and `output_aliases` are optional. When empty, all names in
 
 A conforming validator processes the graph recursively, maintaining the active namespace at each point of traversal:
 
-1. At the top level, collect all `InputSpec.name`, `Feature.name` (after `NameRange` expansion), and `NodeOutput.name` values from top-level nodes. Check that all names are unique within the top-level namespace.
+1. At the top level, collect all `InputSpec.name` and `NodeOutput.name` values from top-level nodes (after `NameRange` expansion). Check that all names are unique within the top-level namespace. Feature names are fields of their inputs, checked for uniqueness within each input.
 
 2. For each top-level node, in topological order determined by input/output dependencies, verify that its `Node.inputs` references all resolve in the top-level namespace. Extend the namespace with the node's declared outputs.
 
@@ -119,7 +150,7 @@ A conforming validator processes the graph recursively, maintaining the active n
 
     a. Initialize the composite's local namespace using `input_aliases` and the enclosing `Node.inputs`. Values for these names are inherited from the top-level namespace.
 
-    b. For each internal node, in topological order, verify that its `Node.inputs` references are present in the local namespace. Extend the local namespace with the internal node's outputs. Check that output names do not collide with existing names in the local namespace.
+    b. For each internal node, in topological order, verify that its `Node.inputs` references are present in the local namespace, and that each field reference names one field of the value it references. Extend the local namespace with the internal node's outputs. Check that output names do not collide with existing names in the local namespace.
 
     c. If an internal node is itself a composite, recurse with the current local namespace as its enclosing namespace.
 

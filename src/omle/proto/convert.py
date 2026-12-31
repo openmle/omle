@@ -285,11 +285,21 @@ def _copy_value_domain(domain: _ir_domain.ValueDomain, msg: Any, pb2: Any) -> No
         msg.discrete.ordered = domain.discrete.ordered
 
 
+def _copy_ref(ref, msg: Any) -> None:
+    """A name (str) or a NameRef into a NameRef message."""
+    if isinstance(ref, str):
+        msg.value = ref
+        return
+    msg.value = ref.value
+    if ref.field:
+        msg.field = ref.field
+
+
 def _copy_expression(expr: _ir_expr.Expression, msg: Any) -> None:
     if expr.literal is not None:
         _copy_scalar(expr.literal, msg.literal)
     elif expr.ref is not None:
-        msg.ref.value = expr.ref
+        _copy_ref(expr.ref, msg.ref)
     elif expr.apply is not None:
         msg.apply.function = expr.apply.function
         for arg in expr.apply.arguments:
@@ -302,12 +312,12 @@ def _copy_predicate(pred: _ir_pred.Predicate, msg: Any) -> None:
     elif pred.false_predicate is not None:
         msg.false_predicate.SetInParent()
     elif pred.simple is not None:
-        msg.simple.column.value = pred.simple.column
+        _copy_ref(pred.simple.column, msg.simple.column)
         msg.simple.op = pred.simple.op.value
         if pred.simple.value:
             _copy_scalar(pred.simple.value, msg.simple.value)
     elif pred.simple_set is not None:
-        msg.simple_set.column.value = pred.simple_set.column
+        _copy_ref(pred.simple_set.column, msg.simple_set.column)
         msg.simple_set.op = pred.simple_set.op.value
         for s in pred.simple_set.values:
             _copy_scalar(s, msg.simple_set.values.add())

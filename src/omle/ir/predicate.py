@@ -7,7 +7,7 @@ from typing import Optional
 
 from ._util import enum_from_dict, obj_to_dict
 from .enums import BooleanOperator, SimplePredicateOperator, SimpleSetOperator
-from .types import Scalar
+from .types import NameRef, Scalar, ref_from_dict
 
 
 @dataclass
@@ -38,7 +38,8 @@ class FalsePredicate:
 class SimplePredicate:
     """Simple comparison predicate on one column."""
 
-    column: str = ""
+    # The column's name; a NameRef when it names one field of a value.
+    column: "str | NameRef" = ""
     op: SimplePredicateOperator = SimplePredicateOperator.OPERATOR_UNSPECIFIED
     value: Optional[Scalar] = None
 
@@ -47,9 +48,7 @@ class SimplePredicate:
 
     @classmethod
     def from_dict(cls, d: dict) -> "SimplePredicate":
-        col_raw = d.get("column", "")
-        if isinstance(col_raw, dict):
-            col_raw = col_raw.get("name", "")
+        col_raw = ref_from_dict(d.get("column", ""))
         return cls(
             column=col_raw,
             op=enum_from_dict(SimplePredicateOperator, d.get("op")),
@@ -61,7 +60,8 @@ class SimplePredicate:
 class SimpleSetPredicate:
     """Set-membership predicate on one column."""
 
-    column: str = ""
+    # The column's name; a NameRef when it names one field of a value.
+    column: "str | NameRef" = ""
     op: SimpleSetOperator = SimpleSetOperator.OPERATOR_UNSPECIFIED
     values: list[Scalar] = field(default_factory=list)
 
@@ -70,9 +70,7 @@ class SimpleSetPredicate:
 
     @classmethod
     def from_dict(cls, d: dict) -> "SimpleSetPredicate":
-        col_raw = d.get("column", "")
-        if isinstance(col_raw, dict):
-            col_raw = col_raw.get("name", "")
+        col_raw = ref_from_dict(d.get("column", ""))
         return cls(
             column=col_raw,
             op=enum_from_dict(SimpleSetOperator, d.get("op")),

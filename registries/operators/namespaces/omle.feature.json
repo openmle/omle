@@ -1,6 +1,6 @@
 {
   "name": "omle.feature",
-  "version": "0.3",
+  "version": "0.4",
   "description": "Feature preprocessing operators for OMLE.",
   "operators": [
     {
@@ -2347,7 +2347,9 @@
         "nan_euclidean distance between a row x and a training row y: with P the coordinates present in both, d = sqrt(F / |P| * s), where s depends on distance_formula; d is NaN when P is empty.",
         "distance_formula = 'direct': s = sum over j in P of (x_j - y_j)^2.",
         "distance_formula = 'expanded' (scikit-learn's nan_euclidean_distances): set missing coordinates of x and y to 0; s = max(0, max(0, (-2 * sum_j x_j y_j + sum_j x_j^2) + sum_j y_j^2) - sum over j missing in y of x_j^2 - sum over j missing in x of y_j^2), evaluated in that order.",
+        "In float32 (the node's precision), distance_formula = 'expanded' computes the three sums of its first max(0, ...) in float64 and rounds that max to float32; the two missing-coordinate sums, the subtractions and the second max are float32; s / |P| is computed in float64 and rounded to float32; the multiplication by F and the square root are float32. (scikit-learn's _euclidean_distances_upcast, then nan_euclidean_distances.) Every other step, the 1/d weights and the weighted mean included, is computed in the node's precision.",
         "For each missing column f of a row, the donors are the training rows where f is present; the n = min(n_neighbors, number of donors) nearest are averaged, a donor at NaN distance weighing 0. weights = 'distance' weighs by 1/d, except that when any of the n is at distance 0 only those count. With no donor at a finite distance the column's training mean is used.",
+        "Among donors at equal distance, those with the lower training-row index come first, and NaN distances come after every finite one; the weighted mean sums the n donors in that order, nearest first. (scikit-learn selects them with np.argpartition, which leaves the choice among ties to numpy's selection algorithm, and that differs by platform: where ties straddle the n-th donor its result can differ from this one.)",
         "A logical column with no observed value in train_features has no donor: each of its missing values is 0 when keep_empty_features = true, and null otherwise. (scikit-learn drops such a column from its output unless keep_empty_features; a converter selects the remaining columns after this operator.)"
       ],
       "converter_notes": [

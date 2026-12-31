@@ -73,7 +73,7 @@ def _print_proto_json(msg, label: str, enabled: bool) -> None:
 def _build_linear_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.6.0",
+            format_version="0.7.0",
             name="linear_iris",
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],
@@ -135,7 +135,7 @@ def _build_tree_ensemble_model() -> OMLEModel:
     )
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.6.0",
+            format_version="0.7.0",
             name="tree_ensemble_model",
             producer="test",
         ),
@@ -162,7 +162,7 @@ def _build_tree_ensemble_model() -> OMLEModel:
 def _build_function_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.6.0",
+            format_version="0.7.0",
             name="function_model",
             producer="test",
         ),
@@ -195,7 +195,7 @@ def test_ir_to_proto_linear(proto_json):
     _print_proto_json(msg, "Linear model proto JSON", proto_json)
 
     assert msg.metadata.name == "linear_iris"
-    assert msg.metadata.format_version == "0.6.0"
+    assert msg.metadata.format_version == "0.7.0"
     assert len(msg.inputs) == 1
     assert msg.inputs[0].name == "X"
     assert len(msg.outputs) == 1
@@ -299,7 +299,7 @@ def test_proto_roundtrip_metadata(proto_json):
     original = _build_linear_model()
     recovered = proto_to_ir(ir_to_proto(original))
 
-    assert recovered.metadata.format_version == "0.6.0"
+    assert recovered.metadata.format_version == "0.7.0"
     assert recovered.metadata.producer == "test"
     assert recovered.metadata.source_frameworks[0].name == "scikit-learn"
 
@@ -349,7 +349,7 @@ def test_int64_fields_survive_a_proto_roundtrip():
     TypeError: 'str' object cannot be interpreted as an integer.
     """
     model = OMLEModel(
-        metadata=ModelMetadata(format_version="0.6.0", name="int64"),
+        metadata=ModelMetadata(format_version="0.7.0", name="int64"),
         inputs=[InputSpec(name="X", type=TensorType(dtype=DataType.FLOAT32, shape=[-1, 4]))],
         outputs=[OutputSpec(name="y", type=TensorType(dtype=DataType.FLOAT32, shape=[-1]),
                             role=OutputRole.PREDICTION)],
@@ -405,3 +405,50 @@ def test_null_strings_survive_proto_and_json():
     assert proto_to_ir(msg).tensor_entries[0].dense.string_data == ["a", None, ""]
     assert (OMLEModel.from_dict(model.to_dict()).tensor_entries[0].dense.string_data
             == ["a", None, ""])
+
+
+def test_field_references_round_trip_through_proto():
+    """NameRef.field survives IR -> proto -> IR in node inputs, expression refs
+    and predicate columns, and a predicate column read from proto keeps its
+    name."""
+    from omle import (
+        Apply,
+        Attribute,
+        Expression,
+        InputSpec,
+        ModelMetadata,
+        NameRef,
+        Node,
+        NodeInput,
+        NodeOutput,
+        OMLEModel,
+        OutputSpec,
+        Predicate,
+        Scalar,
+        SimplePredicate,
+        SimplePredicateOperator,
+    )
+    ref = NameRef(value="m", field="b_i")
+    model = OMLEModel(
+        metadata=ModelMetadata(format_version="0.7.0", name="t"),
+        inputs=[InputSpec(name="m")],
+        nodes=[Node(name="d", inputs=[NodeInput(name=ref)], outputs=[NodeOutput(name="y")],
+                    attributes=[
+                        Attribute(name="expr", expr=Expression(apply=Apply(
+                            function="neg", arguments=[Expression(ref=ref)]))),
+                        Attribute(name="when", predicate=Predicate(simple=SimplePredicate(
+                            column=ref, op=SimplePredicateOperator.LESS_THAN,
+                            value=Scalar(double_value=1.0)))),
+                        Attribute(name="plain", predicate=Predicate(simple=SimplePredicate(
+                            column="m", op=SimplePredicateOperator.LESS_THAN,
+                            value=Scalar(double_value=1.0)))),
+                    ])],
+        outputs=[OutputSpec(name="y")],
+    )
+    back = proto_to_ir(ir_to_proto(model))
+    node = back.nodes[0]
+    attrs = {a.name: a for a in node.attributes}
+    assert node.inputs[0].name == ref
+    assert attrs["expr"].expr.apply.arguments[0].ref == ref
+    assert attrs["when"].predicate.simple.column == ref
+    assert attrs["plain"].predicate.simple.column == "m"

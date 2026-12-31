@@ -2,7 +2,7 @@
 
 _Core graph operators for OMLE._
 
-**Registry version:** 0.4
+**Registry version:** 0.5
 
 ## Operators
 
@@ -287,8 +287,8 @@ Select, reorder, and optionally duplicate slots from the expanded flat slot spac
 
 - Exactly one of indices or names must be present.
 - If indices is present, indices refer to the expanded flat slot space derived from the input list.
-- If names is present, names refer to visible slot names in the expanded flat slot space derived from the input list.
-- Names must resolve uniquely within the visible scope.
+- If names is present, names refer to visible slot names in the expanded flat slot space derived from the input list: a column's name in its value's field_names (NodeOutput.field_names, or a matrix input's feature names), and for an [N] value its one field_names entry if it gives one, else its name.
+- Each name must occur exactly once among the slot names of this node's inputs; slot names are not names in the scope, so other values may have columns of the same name.
 - Selection may reorder and duplicate slots.
 - All selected slots must have the same dtype.
 

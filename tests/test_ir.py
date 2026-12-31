@@ -251,7 +251,7 @@ def test_node_with_linear():
 def _build_sample_model() -> OMLEModel:
     return OMLEModel(
         metadata=ModelMetadata(
-            format_version="0.6.0",
+            format_version="0.7.0",
             name="sample",
             producer="test",
             source_frameworks=[SourceFramework(name="scikit-learn")],

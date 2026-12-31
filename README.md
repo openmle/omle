@@ -242,10 +242,10 @@ Technical documentation is available under [`docs/`](docs/README.md), including:
 - structured models
 - operators and functions
 - expression DSL
-- composite scoping
+- name scoping
 - model verification
 - validation
-- versioning
+- versioning, and the [format changelog](docs/format-changelog.md)
 
 The generated [operator and function reference](docs/reference/README.md) is derived directly from the versioned registries.
 

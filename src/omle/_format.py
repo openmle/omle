@@ -28,7 +28,7 @@ from typing import Optional, Tuple
 # instead, leaving this alone.
 # The header of omle.proto ("// Format version: X") states the same value;
 # tests/test_version_policy.py keeps the two equal.
-FORMAT_VERSION = "0.6.2"
+FORMAT_VERSION = "0.7.0"
 
 
 def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
@@ -54,14 +54,29 @@ def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
     return (nums[0], nums[1], nums[2])
 
 
-def is_supported_format(value: str) -> bool:
-    """Whether a model declaring *value* is safe for this library to read.
+# The oldest format whose field numbers this one keeps. Before 1.0 a MINOR may
+# renumber fields, and 0.6 did (it removed ModelSchema and renumbered Feature),
+# so a document older than this decodes into the wrong fields without an error.
+OLDEST_FORMAT_VERSION = "0.6.0"
 
-    The rule omle.proto states. Before 1.0 (MAJOR 0) every MINOR may renumber
-    fields, so only this library's MINOR is safe: reading another one can put
-    values in the wrong fields silently. From 1.0: the same MAJOR, and a MINOR
-    no newer than this library's; a newer MINOR may use fields this library
-    cannot see, and another MAJOR is not compatible.
+
+def _versions(value: str):
+    v = parse_format_version(value)
+    cur = parse_format_version(FORMAT_VERSION)
+    oldest = parse_format_version(OLDEST_FORMAT_VERSION)
+    assert cur is not None and oldest is not None, "format constants must be parseable"
+    return v, cur, oldest
+
+
+def is_readable_format(value: str) -> bool:
+    """Whether this library may read a model declaring *value* at all.
+
+    The rule omle.proto states: the same MAJOR, and a MINOR no older than
+    ``OLDEST_FORMAT_VERSION``'s, whose field numbers this format keeps. An
+    older MINOR, back to that one, is read with the meaning it gave; a newer
+    MINOR is readable too, but may use fields this library cannot see (see
+    :func:`is_supported_format`). A document older than the floor, of another
+    MAJOR, or with a malformed version is not.
 
     An empty version is accepted. Models built by hand and by the runtime's own
     tests carry no metadata at all, and refusing those would turn a missing
@@ -69,11 +84,23 @@ def is_supported_format(value: str) -> bool:
     """
     if not value:
         return True
-    v = parse_format_version(value)
+    v, cur, oldest = _versions(value)
     if v is None:
         return False
-    cur = parse_format_version(FORMAT_VERSION)
-    assert cur is not None, "FORMAT_VERSION must be parseable"
-    if cur[0] == 0:
-        return v[0] == 0 and v[1] == cur[1]
-    return v[0] == cur[0] and v[1] <= cur[1]
+    return v[0] == cur[0] and v[:2] >= oldest[:2]
+
+
+def is_supported_format(value: str) -> bool:
+    """Whether this library implements the version a model declares: readable
+    (:func:`is_readable_format`) and a MINOR no newer than this library's.
+
+    A readable model this library does not implement is of a newer MINOR: it
+    may use fields this library cannot see, so a consumer says so unless the
+    model's verification cases show it is read correctly.
+    """
+    if not is_readable_format(value):
+        return False
+    if not value:
+        return True
+    v, cur, _ = _versions(value)
+    return v[1] <= cur[1]

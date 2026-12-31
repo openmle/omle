@@ -185,6 +185,7 @@ class TaskType(Enum):
     MULTICLASS = 3
     CLUSTERING = 4
     ANOMALY_DETECTION = 5
+    TRANSFORM = 6
 
 
 class SVMKernelType(Enum):
