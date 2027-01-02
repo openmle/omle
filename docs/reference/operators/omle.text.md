@@ -2,13 +2,14 @@
 
 _Text preprocessing, tokenization, vectorization, and embedding operators for OMLE._
 
-**Registry version:** 0.2
+**Registry version:** 0.3
 
 ## Operators
 
 | Operator | Category | Kind | Summary |
 |----------|----------|------|---------|
 | [`Lowercase`](#lowercase) | normalization | generic | Convert text to lowercase. |
+| [`StripAccents`](#stripaccents) | normalization | generic | Remove accents: a text's NFKD decomposition, with its combining marks, or all but its ASCII, left out. |
 | [`Trim`](#trim) | normalization | generic | Remove leading and trailing whitespace. |
 | [`NormalizeWhitespace`](#normalizewhitespace) | normalization | generic | Collapse repeated whitespace to single spaces. |
 | [`StringReplace`](#stringreplace) | normalization | generic | Replace string occurrences. |
@@ -16,6 +17,7 @@ _Text preprocessing, tokenization, vectorization, and embedding operators for OM
 | [`Tokenizer`](#tokenizer) | tokenization | generic | Split each input string into a token sequence using whitespace tokenization. |
 | [`RegexTokenizer`](#regextokenizer) | tokenization | generic | Split each input string into a token sequence using a regular expression. |
 | [`NGram`](#ngram) | sequence | generic | Produce token n-grams for sizes in the inclusive range [n_min, n_max]. |
+| [`CharNGram`](#charngram) | sequence | generic | Produce a text's character n-grams for sizes in the inclusive range [n_min, n_max]. |
 | [`StopWordsRemover`](#stopwordsremover) | sequence | generic | Remove stop words from token sequences. |
 | [`CountVectorizer`](#countvectorizer) | vectorization | generic | Convert token sequences to sparse count vectors. |
 | [`HashingVectorizer`](#hashingvectorizer) | vectorization | generic | Convert token sequences to sparse hashed feature vectors. |
@@ -57,6 +59,46 @@ _(none)_
 - Equivalent source operators: the lowercasing step of a text pipeline. Tokenizer and RegexTokenizer carry their own lowercase attribute, so converters need this operator only for lowercasing not followed by tokenization.
 - Coverage notes: exact.
 - Lowering notes: emit this before Tokenizer when the source vectorizer had lowercase enabled, rather than baking case-folding into the vocabulary.
+
+---
+
+## StripAccents
+
+**Category:** normalization  ·  **Since:** 0.3  ·  **Kind:** generic
+
+Remove accents: a text's NFKD decomposition, with its combining marks, or all but its ASCII, left out.
+
+As scikit-learn's strip_accents="unicode" and "ascii".
+
+### Inputs
+
+| Name | Required | Variadic | Kind(s) |
+|------|----------|----------|---------|
+| `x` | yes | no | string_tensor |
+
+### Outputs
+
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | same_shape(x) | TEXT |  |
+
+### Attributes
+
+| Name | Type | Required | Default | Enum Values |
+|------|------|----------|---------|-------------|
+| `mode` | string | yes |  | `unicode`, `ascii` |
+
+### Validation Rules
+
+- The text is decomposed to Unicode Normalization Form KD (NFKD), by the Unicode Character Database (14.0 or later; a code point the implementation's data does not assign is left as it is).
+- If mode = 'unicode', the code points whose canonical combining class is not 0 are then left out (Python's unicodedata.combining): ligatures are split, compatibility forms replaced, accents removed; other letters (ß, Ω, 日) stay.
+- If mode = 'ascii', every code point above U+007F is then left out, so a letter with no ASCII decomposition is removed (Straße becomes Strae, 日本 nothing).
+- A null string stays null.
+
+### Converter Notes
+
+- Equivalent source operators: strip_accents="unicode" / "ascii" of scikit-learn's CountVectorizer, TfidfVectorizer and HashingVectorizer (strip_accents_unicode, strip_accents_ascii).
+- Lowering notes: scikit-learn lowercases first (Lowercase), then strips, then tokenizes (the RegexTokenizer's own lowercase then false).
 
 ---
 
@@ -272,6 +314,7 @@ Split each input string into a token sequence using a regular expression.
 | `gaps` | bool | no | True |  | If true, pattern matches separators between tokens (split on match). If false, pattern matches tokens themselves (keep matches). Mirrors Spark RegexTokenizer.gaps semantics. |
 | `min_token_length` | int | no | 1 |  |  |
 | `lowercase` | bool | no | True |  | If true, the text is lowercased as the Lowercase operator does (full Unicode, Python's str.lower()) before it is tokenized. |
+| `group` | int | no | 0 |  | 0: a token is the match; k >= 1: the text of the match's capturing group k (omle.text 0.3). |
 
 ### Validation Rules
 
@@ -285,6 +328,8 @@ Split each input string into a token sequence using a regular expression.
 - Tokens shorter than min_token_length code points are dropped.
 - min_token_length must be >= 1.
 - Converters from scikit-learn or Spark must verify that source patterns are RE2-compatible and must reject or flag patterns that rely on unsupported constructs such as backreferences or lookarounds.
+- group must be >= 0, at most the pattern's number of capturing groups, and 0 when gaps = true.
+- If group = k >= 1, a match's token is the text of its capturing group k, "" where the group takes no part in it (scikit-learn's token_pattern with one capturing group); min_token_length applies to that text.
 
 ### Converter Notes
 
@@ -332,6 +377,52 @@ Output token count per row is the sum over n in [n_min, n_max] of max(0, len(row
 - Equivalent source operators: pyspark.ml.feature.NGram; the ngram_range expansion inside sklearn.feature_extraction.text.CountVectorizer/TfidfVectorizer/HashingVectorizer.
 - Coverage notes: exact. A single node covers a range of n, so scikit-learn and Spark style n-gram ranges do not require multiple NGram nodes plus Concat.
 - Lowering notes: use n_min = n_max for single-n behaviour, matching Spark's NGram; use n_min < n_max for a sklearn ngram_range.
+
+---
+
+## CharNGram
+
+**Category:** sequence  ·  **Since:** 0.3  ·  **Kind:** generic
+
+Produce a text's character n-grams for sizes in the inclusive range [n_min, n_max].
+
+One row of tokens per text: its character n-grams, as scikit-learn's analyzer="char" and "char_wb" make them. A text is a sequence of Unicode code points; whitespace is what Python's str.isspace() counts (the regular-expression dialect's (?u)\s).
+
+### Inputs
+
+| Name | Required | Variadic | Kind(s) | Shape Constraints |
+|------|----------|----------|---------|-------------------|
+| `x` | yes | no | string_tensor | rank = 1 |
+
+### Outputs
+
+| Name | Required | Type Rule | Shape Rule | Measure Level Rule | Role Rule |
+|------|----------|-----------|------------|--------------------|-----------|
+| `y` | yes | string | token_sequence_variable | TEXT |  |
+
+### Attributes
+
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `n_min` | int | no | 1 |  |  |
+| `n_max` | int | yes |  |  |  |
+| `within_words` | bool | no | False |  | false: n-grams of the whole text (scikit-learn's analyzer="char"); true: of each word padded with a space on either side (analyzer="char_wb"). |
+
+### Validation Rules
+
+- n_min must be >= 1.
+- n_max must be >= n_min.
+- First, each run of two or more whitespace code points is replaced by one space U+0020; a single whitespace code point is kept as it is.
+- If within_words = false, the row's tokens are, for each n from n_min to n_max, the text's substrings of n code points, in order of position: max(0, L - n + 1) of them, L being the text's length.
+- If within_words = true, the text is split into words at whitespace (leading and trailing whitespace giving no word), and each word w becomes ' ' + w + ' ', of length L. For each n from n_min to n_max in turn, its substrings of n code points are tokens, in order of position; when L <= n, the padded word is one token, whole, and the larger n give it no more (a short word is counted once).
+- A row's tokens are the words' tokens in word order. A null or empty text has no tokens.
+- Rows are padded with "" to the longest; no token is "".
+
+### Converter Notes
+
+- Equivalent source operators: the analyzer="char" and analyzer="char_wb" of sklearn.feature_extraction.text.CountVectorizer, TfidfVectorizer and HashingVectorizer.
+- Lowering notes: lowercase=True is a Lowercase node before it; the tokens feed CountVectorizer (with a TfIdfTransformer for TfidfVectorizer) or HashingVectorizer, which hashes each n-gram's UTF-8 bytes as scikit-learn does.
+- Coverage notes: strip_accents, a custom preprocessor or tokenizer are not in it.
 
 ---
 

@@ -2,7 +2,7 @@
 
 _ML model operators for OMLE._
 
-**Registry version:** 0.4
+**Registry version:** 0.5
 
 ## Operators
 
@@ -41,6 +41,7 @@ Structured body fields are defined by the Tree proto message. The model consumes
 |------|----------|-----------|------------|--------------------|-----------|-------------|
 | `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
 | `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| `leaf` | no | float64 | derived_from_body | NOMINAL | TRANSFORMED_VALUE |  |
 
 ### Attributes
 
@@ -50,6 +51,8 @@ _(none)_
 
 - Each input in xs must have leading row dimension N.
 - The tree body feature references are resolved against the flattened slot sequence formed by concatenating all inputs in order.
+- The optional output leaf (omle.ml 0.5) is, for each row and tree, the number of the leaf the row reaches: the tree's LEAF nodes reachable from the root (node 0) through children, numbered from 0 in preorder, each branch's children visited in the order children_index lists them. A row sent to a leaf by a default_child gets that leaf's number.
+- leaf has shape [N].
 
 ### Converter Notes
 
@@ -79,6 +82,7 @@ Structured body fields are defined by the TreeEnsemble proto message. The model 
 |------|----------|-----------|------------|--------------------|-----------|-------------|
 | `prediction` | yes | derived_from_body | derived_from_body | derived_from_body | PREDICTION |  |
 | `probability` | no | derived_from_body | derived_from_body | CONTINUOUS | PROBABILITY | probability_0_1 |
+| `leaf` | no | float64 | derived_from_body | NOMINAL | TRANSFORMED_VALUE |  |
 
 ### Attributes
 
@@ -88,6 +92,8 @@ _(none)_
 
 - Each input in xs must have leading row dimension N.
 - The tree ensemble body feature references are resolved against the flattened slot sequence formed by concatenating all inputs in order.
+- The optional output leaf (omle.ml 0.5) is, for each row and tree, the number of the leaf the row reaches: the tree's LEAF nodes reachable from the root (node 0) through children, numbered from 0 in preorder, each branch's children visited in the order children_index lists them. A row sent to a leaf by a default_child gets that leaf's number.
+- leaf has shape [N, T], T the number of trees, in the order trees lists them (every tree, whatever its tree_group).
 
 ### Converter Notes
 
@@ -420,6 +426,7 @@ k-nearest or radius-neighbors classifier or regressor.
 - weights = distance weighs each neighbour 1 / d, except that when any neighbour of a row is at distance 0 those neighbours weigh 1 and the others 0 (scikit-learn's rule). Regression is the weighted mean of the targets (the plain mean for uniform weights); classification the class of the largest total weight, a tie going to the smaller class index, with the probabilities each class's share of the weight.
 - A row with no neighbour (radius mode): a classifier with outlier_label predicts that class (probability 1 for it); otherwise empty_neighbor_policy = default_value gives default_target and error is an error.
 - A classifier may declare a second output, probability: those class probabilities, [N, K] in the order of the class labels. A regressor has no probability output.
+- For metric = 'haversine', D must be 2, each row [latitude, longitude] in radians, and the distance between rows a and b is 2 arcsin(sqrt(sin^2((b_lat - a_lat) / 2) + cos(a_lat) cos(b_lat) sin^2((b_lon - a_lon) / 2))), the great-circle distance on the unit sphere (scikit-learn's haversine). It takes no metric_params.
 
 ### Converter Notes
 

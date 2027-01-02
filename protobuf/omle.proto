@@ -6,7 +6,7 @@ package omle;
 // OMLE: Open Machine Learning Exchange
 // ============================================================
 //
-// Format version: 0.7.0
+// Format version: 0.8.0
 //
 // This is the one place the format version is written in this file; every
 // "this version" below means it. Producers record it in
@@ -250,14 +250,15 @@ message ModelMetadata {
   // form.
   //
   // Before 1.0 (MAJOR 0), a MINOR may change anything, field numbers
-  // included. 0.6 is the oldest MINOR whose field numbers this format keeps:
-  // a consumer must refuse a document declaring an older one, or another
-  // MAJOR, since decoding it against these field numbers can put values in
-  // the wrong fields without any error. This check comes before anything
+  // included. 0.8 is the oldest MINOR this format reads: 0.8 stores
+  // expressions as text, where an older document has trees, in the same
+  // fields. A consumer must refuse a document
+  // declaring an older MINOR, or another MAJOR, since decoding it against
+  // these field numbers can drop or misplace values without any error. This check comes before anything
   // else, the rules below included.
   //
   // A consumer "implements" a version of its own MAJOR whose MINOR is its own
-  // or an older one (before 1.0, back to 0.6). It reads a document of an older
+  // or an older one (before 1.0, back to 0.8). It reads a document of an older
   // MINOR with the meaning that MINOR gave it: a MINOR that changes what something an
   // older document can contain means must say how a consumer reads the older
   // document, keyed on the version it declares, and consumers must do so. An
@@ -1445,7 +1446,11 @@ message NameRef {
 // Expressions
 // ============================================================
 
-// Tensor expression evaluated over row-aligned named values.
+// An expression (Attribute.expr, DefineFunction.body) is text in the
+// expression syntax of docs/expression-syntax.md. Its meaning is the tree it
+// parses to: literals (Scalar), references to named values (NameRef) and
+// function calls. Every rule on expressions (validation rules, section 12)
+// applies to that tree, and a consumer may evaluate it however it likes.
 //
 // Expressions operate on named values visible in the local namespace and
 // on literal values. Named values may be:
@@ -1471,38 +1476,6 @@ message NameRef {
 // aggregation, dynamic shape changes, or arbitrary user-defined execution.
 //
 // Expression outputs must have statically inferable shape.
-message Expression {
-  oneof kind {
-    // Literal value.
-    //
-    // Literals may be broadcast as needed according to expression rules.
-    Scalar literal = 1;
-
-    // Reference to a named value in the local namespace, or to one named
-    // field within a matrix-like upstream value.
-    //
-    // The referenced value may be a column, matrix, or higher-rank tensor
-    // whose first dimension is N.
-    NameRef ref = 2;
-
-    // Primitive function application.
-    Apply apply = 3;
-  }
-}
-
-// Primitive function application.
-message Apply {
-  // Canonical function name from an imported function namespace
-  // or from a user-defined DefineFunction.
-  string function = 1;
-
-  // Positional expression arguments.
-  //
-  // Arguments may evaluate to columns, matrices, or higher-rank tensors,
-  // but all must be compatible under row-aligned evaluation on the leading
-  // dimension N. The result shape must be statically inferable.
-  repeated Expression arguments = 2;
-}
 
 // ============================================================
 // Predicates
@@ -1688,8 +1661,9 @@ message DefineFunction {
   // Result semantic measurement level.
   MeasureLevel result_measure_level = 5;
 
-  // Function body expression.
-  Expression body = 6;
+  // Function body: text in the expression syntax
+  // (docs/expression-syntax.md). Its references are the parameters.
+  string body = 6;
 
   // Extra function metadata.
   map<string, string> attributes = 20;
@@ -2124,8 +2098,9 @@ message Attribute {
     // Tensor type attribute.
     TensorType type = 15;
 
-    // Embedded expression attribute.
-    Expression expr = 16;
+    // Expression attribute: text in the expression syntax
+    // (docs/expression-syntax.md), e.g. "ln1p(prepare_amount_slots)".
+    string expr = 16;
 
     // Embedded predicate attribute.
     Predicate predicate = 17;

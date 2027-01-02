@@ -2,6 +2,24 @@
 
 What each version of the OMLE format changed, newest first. The versioning policy, what a MINOR may change and how a consumer treats another version, is in [Versioning](README.md#versioning); the current version is stated in the header of [`omle.proto`](../protobuf/omle.proto). The operator and function namespaces are versioned on their own; what each of their versions changed is in the [Registry changelog](registry-changelog.md).
 
+## Changes in 0.8
+
+The format moves from 0.7 to 0.8: expressions are stored as text, the function registry gains string, regular-expression, date and conditional functions, and a model may refuse a row's input. 0.8 tools read 0.8 models only.
+
+- **Expressions as text:** a `Derive` node's `expr` and a `DefineFunction`'s `body` are text in the [expression syntax](expression-syntax.md), e.g. `ln1p(prepare_amount_slots)` or `if(amount > 1000.0, log(amount), 0.0)`, in place of a tree of `Expression` messages. The text means the tree it parses to, so no function, operator or evaluation rule changes; a text that does not parse makes the model invalid (rule 12.12).
+- **Fields:** `Attribute.expr` (field 16) and `DefineFunction.body` (field 6) are text, in the fields that held the trees; the `Expression` and `Apply` messages are removed.
+- **Older and newer tools:** 0.8 is the oldest MINOR a 0.8 tool reads: a 0.6 or 0.7 model is refused, and re-exported with a current converter (rules 1.2, 1.3). A 0.7 tool does not see field 18, so it finds no expression in a 0.8 document and rejects it (rule 15.1, the required attribute). Rule 16.3.5 no longer has 0.6's exemption.
+- **SQL conditionals as functions ([`omle.functions` 0.3](registry-changelog.md#omlefunctions-03)):** `case_when`, `between`, `nullif`, `greatest` and `least` (rule 12.13).
+- **Math and string functions (`omle.functions` 0.3):** `atan2`, `asinh`, `acosh`, `atanh`, `cbrt`; `reverse`, `ascii`, `chr`, `substring_index`, `levenshtein`, `regex_count`, `regex_find`, `octet_length`.
+- **String and regular-expression functions ([`omle.functions` 0.3](registry-changelog.md#omlefunctions-03)):** `regex_matches`, `regex_replace`, `regex_extract`, `regex_split_part`, `like`, `ltrim`, `rtrim`, `lpad`, `rpad`, `find`, `starts_with`, `ends_with`, `contains`, `translate` and `initcap`.
+- **One regular-expression dialect:** a pattern means the same in every runtime, whatever the engine it is built on (see [Regular Expressions](README.md#regular-expressions)). A pattern outside it makes a model invalid (rule 12.9).
+- **Date and time functions ([`omle.functions` 0.3](registry-changelog.md#omlefunctions-03)):** calendar parts (`year` … `second`), date arithmetic (`date_add`, `add_months`, `date_diff`, `months_between`, `last_day`, `date_trunc`, `make_date`), parsing (`parse_date`, `parse_timestamp`, in one date pattern dialect) and conversions (`to_date`, `to_timestamp`, `unix_seconds`, `from_unix_seconds`). A timestamp is read in UTC or a fixed offset (see [Dates and Times](README.md#dates-and-times); rule 12.10).
+- **Literal arguments:** the function registry may mark an argument `literal`, which must then be an `Expression.literal` (rule 12.8); the patterns are, and the date functions' `zone` and `unit`.
+- **Accents, capturing groups, leaf indices and haversine:** the `omle.text` 0.3 operator `StripAccents` and `RegexTokenizer`'s `group`; `Tree` and `TreeEnsemble`'s `leaf` output and `KNN`'s haversine metric (`omle.ml` 0.5).
+- **Character n-grams, date formatting and Java's number formatting:** the `omle.text` 0.3 operator `CharNGram`; the functions `format_date` and `number_to_string` (`omle.functions` 0.3).
+- **Row errors:** a model may refuse a row's input, as Spark and scikit-learn raise on an unseen category or a malformed string: `omle.feature` encoders' `on_unknown` / `on_missing` (`omle.feature` 0.5) and `error_if` (see [Row Errors](README.md#row-errors); rule 17.8). A runtime fails the call by default, or gives per-row results; one that does not implement them refuses such a model.
+- **Optional arguments:** the function registry may mark an argument `optional`; it and the ones after it may be left out (rule 12.11). `substring`'s `length` is.
+
 ## Changes in 0.7
 
 The format moved from 0.6 to 0.7, the MINOR of the tool releases that read it (omle, omle-runtime, omle.js, omle-convert, omle-spark, omle-server and omle-viewer 0.7.x). 0.7 renumbers no field, and 0.7 tools read 0.6 models.

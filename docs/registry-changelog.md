@@ -4,6 +4,38 @@ What each version of the operator and function namespaces changed, grouped by th
 
 Each namespace version has a heading `### <namespace> <version>`. `tools/validate_registry.py` checks that every namespace's current version, and every operator's and function's `since`, has one, so a namespace's version is not bumped without its entry.
 
+## Format 0.8
+
+### omle.functions 0.3
+
+- Functions added: `regex_matches`, `regex_replace`, `regex_extract` and `regex_split_part`, in one regular-expression dialect ([README.md](README.md#regular-expressions)); `like`; `ltrim`, `rtrim`, `lpad`, `rpad`; `find`, `starts_with`, `ends_with`, `contains`; `translate`; `initcap`.
+- Date and time functions added: `year`, `quarter`, `month`, `day`, `day_of_week`, `day_of_year`, `week_of_year`, `hour`, `minute`, `second`; `date_add`, `add_months`, `date_diff`, `months_between`, `last_day`, `date_trunc`, `make_date`; `parse_date`, `parse_timestamp` with one date pattern dialect ([README.md](README.md#dates-and-times)); `to_date`, `to_timestamp`, `unix_seconds`, `from_unix_seconds`. A timestamp is read in UTC or a fixed offset (validation rule 12.10).
+- An argument may be marked `literal` (validation rule 12.8): the patterns are, and the date functions' `zone` and `unit`.
+- An argument may be marked `optional` (validation rule 12.11): it, and every argument after it, may be left out. `substring`'s `length` is: without it, the rest of the string, as every runtime already read a two-argument `substring`.
+- The type rules `date`, `timestamp` and `float64`.
+- `error_if(condition, message, x)`: a row error where condition holds ([README.md](README.md#row-errors)), and its null rule.
+- `format_date(x, pattern[, zone])`: a date or timestamp written by a pattern in the date pattern dialect.
+- `number_to_string(x, style)`: a number written as Java's `Double.toString` (`java_double`) or `Float.toString` (`java_float`) writes it.
+- Functions added: `case_when(c1, v1, …, default)`, the value of the first true condition (a null condition is not true, as SQL's `CASE WHEN`; validation rule 12.13); `between(x, lo, hi)`; `nullif(x, y)`; `greatest(x1, x2, …)` and `least(x1, x2, …)`, nulls skipped. Each is as SQL defines it, and a shorthand for functions already in the registry.
+- Math functions added: `atan2(y, x)`, `asinh`, `acosh`, `atanh`, `cbrt`.
+- String functions added: `reverse`, `ascii`, `chr`, `substring_index`, `levenshtein`, `octet_length`, and `regex_count` / `regex_find`, in the regular-expression dialect (validation rule 12.9).
+- The null rules `case_when`, `nullif` and `skip_nulls`.
+
+### omle.text 0.3
+
+- `StripAccents`: a text's NFKD decomposition without its combining marks (`mode = "unicode"`) or without its non-ASCII code points (`"ascii"`), as scikit-learn's `strip_accents`.
+- `RegexTokenizer` takes `group`: a token is the text of the match's capturing group `k`, as scikit-learn's `token_pattern` with one capturing group.
+- `CharNGram`: a text's character n-grams, of the whole text or within each word padded with spaces, as scikit-learn's `analyzer="char"` and `"char_wb"` make them.
+
+### omle.ml 0.5
+
+- `Tree` and `TreeEnsemble` have an optional output `leaf`: the number of the leaf each row reaches in each tree, the leaves numbered in preorder from 0 (Spark's `leafCol`).
+- `KNN`'s `metric = 'haversine'` is defined: the great-circle distance between `[latitude, longitude]` rows in radians, as scikit-learn's. It was listed and never defined.
+
+### omle.feature 0.5
+
+- `OrdinalEncoder`, `OneHotEncoder`, `LabelEncoder`, `TargetEncoder` and `MapValues` take `on_unknown` and `on_missing`, `"default"` or `"error"`: `"error"` makes an unknown (or missing) value a row error, as Spark's `handleInvalid="error"` and scikit-learn's `handle_unknown="error"` raise. Validation rule 17.8.
+
 ## Format 0.7
 
 ### omle.core 0.5

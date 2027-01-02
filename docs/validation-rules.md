@@ -10,9 +10,9 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **1.1** `ModelMetadata.format_version` must be a valid semver string in `MAJOR.MINOR.PATCH` form. *Error.*
 
-**1.2** A model must declare the validator's MAJOR, and before 1.0 (MAJOR 0) a MINOR no older than 0.6, the oldest whose field numbers the format keeps. A model declaring an older MINOR or another MAJOR may number its fields differently, so it cannot be read at all, whatever verification cases it carries. *Error.*
+**1.2** A model must declare the validator's MAJOR, and before 1.0 (MAJOR 0) a MINOR no older than 0.8, the oldest the format reads (an older document's expressions are trees, where 0.8 has text, in the same fields). A model declaring an older MINOR or another MAJOR cannot be read at all, whatever verification cases it carries. *Error.*
 
-**1.3** A model declaring the validator's MAJOR at the same or an older MINOR (back to 0.6) is read, an older MINOR with the meaning it had. A model declaring a newer MINOR may use fields the validator cannot see: when it carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
+**1.3** A model declaring the validator's MAJOR at the same or an older MINOR (back to 0.8) is read, an older MINOR with the meaning it had. A model declaring a newer MINOR may use fields the validator cannot see: when it carries no verification cases, the validator must report this. It does not make the model invalid, since a consumer that reproduces the model's verification cases has shown it reads the model correctly. *Warning.*
 
 ---
 
@@ -225,6 +225,8 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 ## 12. Expressions
 
+An expression is checked as the tree its text parses to (12.12; [the tree](expression-syntax.md#10-the-tree)). In the rules below `Expression.literal`, `Expression.ref` (a `NameRef`) and `Apply` (with its `function` and `arguments`) name that tree's literals, references and calls; in the text they are literals, names, and calls or operators.
+
 **12.1** Every `Expression.ref` (a `NameRef`) must resolve to a value in the current scope. The referenced value may be a column `[N]`, a matrix `[N, F]`, or a higher-rank tensor whose first dimension is `N`. When `NameRef.field` is set, it must name one field within a matrix-like value, as 8.9 requires of a `NodeInput`, and the reference is that `[N]` column (8.10). *Error.*
 
 **12.2** Every `Apply.function` name must resolve to a function in an imported function namespace or in `OMLEModel.functions`. *Error.*
@@ -239,6 +241,21 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **12.7** An expression result must preserve the leading batch dimension: it must be a column `[N]` or a tensor whose first dimension is `N`. Expressions must not perform reductions across rows, row filtering, joins, aggregation, or dynamic shape changes. *Error.*
 
+**12.8** An argument the function registry marks `literal` must be an `Expression.literal`: not a reference, nor a call. *Error.*
+
+**12.9** A regular-expression pattern (the `pattern` of `regex_matches`, `regex_replace`, `regex_extract`, `regex_split_part`, `regex_count` and `regex_find`) must be in the dialect [README.md](README.md#regular-expressions) defines, and `regex_extract`'s `group` at most its number of groups. *Error.*
+
+---
+
+**12.10** A date function's literal arguments must be in their dialects ([README.md](README.md#dates-and-times)): a `zone` is `"UTC"` or a fixed offset `+HH:MM` / `-HH:MM` of at most 18:00; a `pattern` (of `parse_date` and `parse_timestamp`) is in the date pattern dialect or empty, and `format_date`'s is in it and not empty; `number_to_string`'s `style` is `java_double` or `java_float`; `date_trunc`'s `unit` is one of `year`, `quarter`, `month`, `week`, `day`, `hour`, `minute`, `second`. *Error.*
+
+**12.11** An argument may be left out only when the registry marks it `optional`, and then every argument after it is left out too. *Error.*
+
+**12.12** An expression's text must parse under [the expression syntax](expression-syntax.md), its bare function names resolved as its section 5 resolves them against the model's function imports and `OMLEModel.functions`. A text that does not parse, or a name that resolves to no function or to more than one, is reported with its line and column. *Error.*
+
+
+**12.13** `case_when` takes condition/value pairs, then a default: an odd number of arguments, at least 3. The arguments at even positions before the last (0, 2, …) are conditions and must be boolean; the values and the default must have a common supertype. *Error.*
+
 ---
 
 ## 13. User-Defined Functions
@@ -249,7 +266,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **13.3** All `DefineFunction.parameters[].name` values must be unique within the function. *Error.*
 
-**13.4** The function body must be a valid Expression. *Error.*
+**13.4** The function body must be a valid expression (section 12). *Error.*
 
 **13.5** The function body may reference only its declared parameter names. References to outer graph or composite scope names are not permitted. *Error.*
 
@@ -258,6 +275,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **13.7** No user-defined function may call itself directly or transitively. The call graph formed by `Apply` references inside `DefineFunction` bodies must be acyclic. *Error.*
 
 **13.8** The body's inferred return type and measure level must be consistent with `result_data_type` and `result_measure_level`. *Error if contradiction.*
+
 
 ---
 
@@ -283,7 +301,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **15.4** When an attribute references a `TensorRef`, the reference must resolve to a `TensorEntry` in `OMLEModel.tensor_entries`. *Error.*
 
-**15.5** When an attribute contains an Expression, the expression must be valid in the node's input namespace. *Error.*
+**15.5** When an attribute holds an expression (`expr`), the expression must be valid in the node's input namespace. *Error.*
 
 **15.6** Operator-specific validation rules from the operator registry must be enforced. Examples:
 
@@ -344,7 +362,7 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 
 **16.3.4** When `post_transform` is set, the transform must be compatible with the output semantics. *Error.*
 
-**16.3.5** `task_type` must be set (not `TASK_TYPE_UNSPECIFIED`). *Error.* A document declaring a 0.6 version is exempt: there a Linear with `task_type` unset whose outputs have role `TRANSFORMED_VALUE` or none is a `TRANSFORM` (16.3.6 applies), and any other has no task-type rule.
+**16.3.5** `task_type` must be set (not `TASK_TYPE_UNSPECIFIED`). *Error.*
 
 **16.3.6** A Linear whose `task_type` is `TRANSFORM` is a linear transform: it gives exactly one output, of role `TRANSFORMED_VALUE` (an unset role resolves to it, by the `linear_task` role rule) with no `binding`, and has no `post_transform` other than `IDENTITY`, no `weight_covariances` and no `noise_precision`. *Error.*
 
@@ -413,6 +431,8 @@ A consolidated list of rules a conforming OMLE validator must enforce. Rules are
 **17.6** A node must not have more `Node.outputs` than its operator declares, unless one of the declared outputs is variadic. In particular an `omle.feature` operator given several inputs writes one output holding their logical columns in order, named by `NodeOutput.field_names`. *Error.*
 
 **17.7** A node must have at least as many `Node.outputs` as its operator has required outputs (`required`, true unless the registry says `false`). A node gives every required output and any of the optional ones, each identified by its role rather than its position: an SVM without Platt parameters gives `prediction` and `score`, not `probability`, so its second output is the operator's third. *Error.*
+
+**17.8** An `omle.feature` node that sets `on_unknown` or `on_missing` needs an import of `omle.feature` 0.5 or later, the version that added them: an older runtime does not know them, and scoring without them would give values where the model raises row errors ([README.md](README.md#row-errors)). *Error.*
 
 ---
 

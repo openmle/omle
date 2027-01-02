@@ -28,7 +28,7 @@ from typing import Optional, Tuple
 # instead, leaving this alone.
 # The header of omle.proto ("// Format version: X") states the same value;
 # tests/test_version_policy.py keeps the two equal.
-FORMAT_VERSION = "0.7.0"
+FORMAT_VERSION = "0.8.0"
 
 
 def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
@@ -54,10 +54,10 @@ def parse_format_version(value: str) -> Optional[Tuple[int, int, int]]:
     return (nums[0], nums[1], nums[2])
 
 
-# The oldest format whose field numbers this one keeps. Before 1.0 a MINOR may
-# renumber fields, and 0.6 did (it removed ModelSchema and renumbered Feature),
-# so a document older than this decodes into the wrong fields without an error.
-OLDEST_FORMAT_VERSION = "0.6.0"
+# The oldest format this one reads. Before 1.0 a MINOR may change anything:
+# 0.8 stores expressions as text where an older document has trees, in the
+# same fields: such a document cannot be read.
+OLDEST_FORMAT_VERSION = "0.8.0"
 
 
 def _versions(value: str):

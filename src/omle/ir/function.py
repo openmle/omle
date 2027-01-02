@@ -7,7 +7,11 @@ from typing import Optional
 
 from ._util import enum_from_dict, obj_to_dict
 from .enums import DataType, MeasureLevel
-from .expression import Expression
+from .expression import (
+    Expression,
+    expression_from_document,
+    expression_to_document,
+)
 
 
 @dataclass
@@ -41,18 +45,30 @@ class DefineFunction:
     result_measure_level: MeasureLevel = MeasureLevel.MEASURE_LEVEL_UNSPECIFIED
     body: Optional[Expression] = None
     attributes: dict[str, str] = field(default_factory=dict)
+    # As Attribute's: the text when it did not parse, and the error (12.12).
+    _body_text: Optional[str] = field(default=None, repr=False, compare=False)
+    _body_error: Optional[Exception] = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> dict:
-        return obj_to_dict(self)
+        d = obj_to_dict(self)
+        d.pop("body", None)
+        if self.body is not None:
+            d["body"] = expression_to_document(self.body)
+        elif self._body_text is not None:
+            d["body"] = self._body_text
+        return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "DefineFunction":
+        body, text, error = (expression_from_document(d["body"]) if "body" in d
+                             else (None, None, None))
         return cls(
             name=d.get("name", ""),
             doc_string=d.get("doc_string", ""),
             parameters=[FunctionParameter.from_dict(p) for p in d.get("parameters", [])],
             result_data_type=enum_from_dict(DataType, d.get("result_data_type")),
             result_measure_level=enum_from_dict(MeasureLevel, d.get("result_measure_level")),
-            body=Expression.from_dict(d["body"]) if "body" in d else None,
+            body=body,
+            _body_text=text, _body_error=error,
             attributes=dict(d.get("attributes", {})),
         )

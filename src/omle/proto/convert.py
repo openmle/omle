@@ -41,6 +41,13 @@ def get_pb2():
 # ── IR → Proto ────────────────────────────────────────────────────────────────
 
 def ir_to_proto(model: _ir_model.OMLEModel) -> Any:
+    # Expressions as text, function names written against the model's imports.
+    from ..ir import expression_text as et
+    with et.scope(et.FunctionScope.of_model(model.function_imports, model.functions)):
+        return _ir_to_proto(model)
+
+
+def _ir_to_proto(model: _ir_model.OMLEModel) -> Any:
     pb2 = get_pb2()
     msg = pb2.OMLEModel()
 
@@ -295,16 +302,10 @@ def _copy_ref(ref, msg: Any) -> None:
         msg.field = ref.field
 
 
-def _copy_expression(expr: _ir_expr.Expression, msg: Any) -> None:
-    if expr.literal is not None:
-        _copy_scalar(expr.literal, msg.literal)
-    elif expr.ref is not None:
-        _copy_ref(expr.ref, msg.ref)
-    elif expr.apply is not None:
-        msg.apply.function = expr.apply.function
-        for arg in expr.apply.arguments:
-            _copy_expression(arg, msg.apply.arguments.add())
-
+def _store_expression(expr: _ir_expr.Expression, owner: Any, key: str) -> None:
+    """*expr* into owner.<key>, as text."""
+    from ..ir import expression_text as et
+    setattr(owner, key, et.format(expr))
 
 def _copy_predicate(pred: _ir_pred.Predicate, msg: Any) -> None:
     if pred.true_predicate is not None:
@@ -414,7 +415,9 @@ def _copy_attribute(attr: _ir_node.Attribute, msg: Any, pb2: Any = None) -> None
     elif attr.type is not None:
         pass  # TensorType attribute — skip deep copy for brevity
     elif attr.expr is not None:
-        _copy_expression(attr.expr, msg.expr)
+        _store_expression(attr.expr, msg, "expr")
+    elif attr._expr_text is not None:
+        msg.expr = attr._expr_text                  # kept as read: it did not parse
     elif attr.predicate is not None:
         _copy_predicate(attr.predicate, msg.predicate)
 
@@ -656,7 +659,9 @@ def _copy_define_function(fn: _ir_func.DefineFunction, msg: Any, pb2: Any) -> No
     msg.result_data_type = fn.result_data_type.value
     msg.result_measure_level = fn.result_measure_level.value
     if fn.body:
-        _copy_expression(fn.body, msg.body)
+        _store_expression(fn.body, msg, "body")
+    elif fn._body_text is not None:
+        msg.body = fn._body_text
     msg.attributes.update(fn.attributes)
 
 

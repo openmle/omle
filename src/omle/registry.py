@@ -94,6 +94,10 @@ class ArgumentDef:
     name: str
     kinds: list[str]
     variadic: bool = False
+    # Must be an Expression literal, known when the model loads (rule 12.8).
+    literal: bool = False
+    # May be left out, with every argument after it (rule 12.11).
+    optional: bool = False
 
 
 @dataclass
@@ -102,11 +106,14 @@ class FunctionDef:
     namespace: str
     positional_args: list[ArgumentDef]   # includes the variadic one if any
     optional_params: list[str]           # optional named parameters
+    # The namespace version that added it: an import of an older one lacks it.
+    since: str = "0.1"
 
     @property
     def min_args(self) -> int:
-        """Minimum number of positional arguments required."""
-        return sum(1 for a in self.positional_args if not a.variadic)
+        """Minimum number of positional arguments required: those that are
+        neither variadic nor optional (rule 12.11)."""
+        return sum(1 for a in self.positional_args if not a.variadic and not a.optional)
 
     @property
     def is_variadic(self) -> bool:
@@ -226,6 +233,8 @@ def _parse_function_registry(data: dict) -> FunctionRegistry:
                     name=a["name"],
                     kinds=a.get("kinds", ["any"]),
                     variadic=a.get("variadic", False),
+                    literal=a.get("literal", False),
+                    optional=a.get("optional", False),
                 ))
             optional_params = [p["name"] for p in fn_raw.get("optional_parameters", [])]
             fns[(ns, fn_raw["name"])] = FunctionDef(
@@ -233,6 +242,7 @@ def _parse_function_registry(data: dict) -> FunctionRegistry:
                 namespace=ns,
                 positional_args=pos_args,
                 optional_params=optional_params,
+                since=str(fn_raw.get("since", "0.1")),
             )
     return FunctionRegistry(fns)
 

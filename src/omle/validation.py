@@ -112,6 +112,7 @@ class ModelValidator:
         self._check_field_refs(model, result)
         self._check_tensor_entries(model, result)
         self._check_functions(model, result)
+        self._check_expression_text(model, result)
         self._check_verification(model, result)
         self._check_warmup(model, result)
         self._check_sample_inputs(model, result)
@@ -132,6 +133,8 @@ class ModelValidator:
                 )
             else:
                 imported_fn_ns = [imp.namespace for imp in model.function_imports]
+                self._fn_import_versions = {imp.namespace: imp.version
+                                            for imp in model.function_imports}
                 self._check_operator_imports(model, op_reg, result)
                 tensor_entry_map = {e.id: e for e in model.tensor_entries if e.id}
                 # Composite nodes too: their operators are registry operators.
@@ -141,6 +144,19 @@ class ModelValidator:
                 self._check_expressions_registry(model, fn_reg, imported_fn_ns, result)
 
         return result
+
+    # ── expression text (rule 12.12) ──────────────────────────────────────
+
+    def _check_expression_text(self, model: OMLEModel, r: ValidationResult) -> None:
+        """Each expression's text parsed (12.12)."""
+        for path, node in self._walk_nodes(model.nodes):
+            for attr in node.attributes:
+                if attr._expr_error is not None:
+                    r.error(f"{path}({node.name!r}).attrs[{attr.name!r}]",
+                            f"{attr._expr_error} (rule 12.12)")
+        for i, fn in enumerate(model.functions):
+            if fn._body_error is not None:
+                r.error(f"functions[{i}]({fn.name!r}).body", f"{fn._body_error} (rule 12.12)")
 
     # ── metadata ──────────────────────────────────────────────────────────────
 
@@ -308,13 +324,9 @@ class ModelValidator:
             self._check_tree_bodies(node, f"nodes[{i}]({node.name!r})", r)
 
         sources = {f.name for f in model.metadata.source_frameworks}
-        # A 0.6 document wrote a linear transform with task_type unspecified
-        # (rule 16.3.5 is 0.7's): see _check_task_types.
-        fv = parse_format_version(model.metadata.format_version)
-        before_0_7 = fv is not None and fv[:2] < (0, 7)
         for npath, node in self._walk_nodes(model.nodes):
             npath = f"{npath}({node.name!r})"
-            self._check_task_types(node, npath, r, before_0_7)
+            self._check_task_types(node, npath, r)
             self._check_node_metadata(node, npath, sources, r)
         self._check_dag(model.nodes, r)
 
@@ -323,8 +335,7 @@ class ModelValidator:
     _TRANSFORM_ROLES = (OutputRole.TRANSFORMED_VALUE, OutputRole.OUTPUT_ROLE_UNSPECIFIED)
 
     @staticmethod
-    def _check_task_types(node: Node, path: str, r: ValidationResult,
-                          before_0_7: bool = False) -> None:
+    def _check_task_types(node: Node, path: str, r: ValidationResult) -> None:
         for key in ("tree", "tree_ensemble", "naive_bayes", "clustering", "svm",
                     "neural_network", "anomaly_detection"):
             body = getattr(node, key)
@@ -343,13 +354,6 @@ class ModelValidator:
             return
         lpath = f"{path}.linear"
         task = lin.task_type
-        if task == TaskType.TASK_TYPE_UNSPECIFIED and before_0_7:
-            # 0.6 left task_type optional and wrote a linear transform without
-            # one: a Linear whose outputs are transformed values (or have no
-            # role) is a TRANSFORM; any other had no task_type rule in 0.6.
-            if not all(o.role in ModelValidator._TRANSFORM_ROLES for o in node.outputs):
-                return
-            task = TaskType.TRANSFORM
         if task == TaskType.TASK_TYPE_UNSPECIFIED:
             r.error(f"{lpath}.task_type",
                     "a Linear's task_type must be set; a linear transform is TRANSFORM (rule 16.3.5)")
@@ -724,8 +728,19 @@ class ModelValidator:
                 continue
             if fn.name in seen:
                 r.error(f"functions[{i}].name",
-                        f"Duplicate function name: {fn.name!r}")
+                        f"Duplicate function name: {fn.name!r} (rule 13.1)")
             seen.add(fn.name)
+            # Rule 13.2: not the name of a function of an imported namespace.
+            try:
+                from .registry import get_function_registry
+                clash = [imp.namespace for imp in model.function_imports
+                         if get_function_registry().get(imp.namespace, fn.name) is not None]
+            except FileNotFoundError:
+                clash = []
+            if clash:
+                r.error(f"functions[{i}].name",
+                        f"Function {fn.name!r} is also a function of the imported namespace "
+                        f"{clash[0]!r} (rule 13.2)")
 
             # Check parameter name uniqueness
             param_names: set[str] = set()
@@ -735,8 +750,23 @@ class ModelValidator:
                             "Parameter name must not be empty")
                 elif param.name in param_names:
                     r.error(f"functions[{i}].parameters[{j}].name",
-                            f"Duplicate parameter name {param.name!r} in function {fn.name!r}")
+                            f"Duplicate parameter name {param.name!r} in function {fn.name!r} "
+                            "(rule 13.3)")
                 param_names.add(param.name)
+
+            # Rule 13.5: the body reads its parameters only.
+            def refs(e):
+                if e is None:
+                    return
+                if e.ref is not None:
+                    yield e.ref.value if hasattr(e.ref, "value") else e.ref
+                if e.apply is not None:
+                    for a in e.apply.arguments:
+                        yield from refs(a)
+            for name in sorted({n for n in refs(fn.body)} - param_names):
+                r.error(f"functions[{i}]({fn.name!r}).body",
+                        f"Function {fn.name!r} reads {name!r}, which is not one of its "
+                        "parameters (rule 13.5)")
 
         # Check for recursion (self-calls and mutual recursion)
         self._check_function_recursion(model.functions, r)
@@ -779,7 +809,7 @@ class ModelValidator:
         for fn in functions:
             if has_cycle(fn.name, set(), visited):
                 r.error(f"functions[{fn.name}]",
-                        f"Function {fn.name!r} is involved in a recursive call cycle")
+                        f"Function {fn.name!r} is involved in a recursive call cycle (rule 13.7)")
 
 
     # ── verification / warmup / sample_inputs ────────────────────────────────
@@ -893,6 +923,7 @@ class ModelValidator:
         """A node in a standard namespace, in a composite too, needs that
         namespace declared in operator_imports."""
         declared = {imp.namespace for imp in model.operator_imports}
+        versions = {imp.namespace: imp.version for imp in model.operator_imports}
         for path, node in self._walk_nodes(model.nodes):
             if not node.domain:
                 continue
@@ -902,6 +933,14 @@ class ModelValidator:
                     f"Node {node.name!r} uses namespace {node.domain!r} "
                     "which is not declared in operator_imports",
                 )
+            # Rule 17.8: on_unknown / on_missing came with omle.feature 0.5.
+            if node.domain == "omle.feature":
+                policies = [a.name for a in node.attributes if a.name in ("on_unknown", "on_missing")]
+                imported = versions.get("omle.feature")
+                if policies and imported and _version_key(imported) < _version_key("0.5"):
+                    r.error(f"{path}.attrs[{policies[0]!r}]",
+                            f"Node {node.name!r} sets {policies[0]}, which needs an import of "
+                            f"omle.feature 0.5 or later; the model imports {imported} (rule 17.8)")
 
     # ── registry: per-node operator checks ───────────────────────────────────
 
@@ -1089,6 +1128,10 @@ class ModelValidator:
             return
         self._check_apply(expr.apply, path, fn_reg, imported_fn_ns, r)
 
+    @staticmethod
+    def _check_literal_arguments(apply, fn_def, path, r) -> None:
+        _check_literal_arguments_impl(apply, fn_def, path, r)
+
     def _check_apply(self, apply: Apply, path: str,
                      fn_reg, imported_fn_ns: list[str],
                      r: ValidationResult) -> None:
@@ -1120,7 +1163,10 @@ class ModelValidator:
                 f"Function {fn_name!r} does not resolve in imported function "
                 f"namespaces {imported_fn_ns}",
             )
-        elif fn_def is not None:
+        # The signature checks, for a qualified name too: they used to hang off
+        # the chain above as its last branch, which a qualified name never
+        # reached, so converters' calls (always qualified) went unchecked.
+        if fn_def is not None and not local:
             # Validate argument count
             n_args = len(apply.arguments)
             min_a = fn_def.min_args
@@ -1139,6 +1185,19 @@ class ModelValidator:
                     f"got {n_args}",
                 )
 
+            # Rule 12.14: case_when's condition/value pairs and default; a
+            # literal condition must be a boolean one.
+            if fn_def.name == "case_when":
+                if n_args < 3 or n_args % 2 == 0:
+                    r.error(path, f"case_when: needs condition/value pairs and a default, an "
+                                  f"odd number of arguments (at least 3), got {n_args} "
+                                  "(rule 12.13)")
+                for k in range(0, n_args - 1, 2):
+                    lit = apply.arguments[k].literal
+                    if lit is not None and lit.bool_value is None:
+                        r.error(f"{path}.args[{k}]", "case_when: a condition must be boolean "
+                                                     "(rule 12.13)")
+
             # map_values: x, then from/to pairs, then optionally a default.
             if fn_def.name == "map_values" and n_args < 3:
                 r.error(
@@ -1147,9 +1206,111 @@ class ModelValidator:
                     f"{n_args} argument(s)",
                 )
 
+            self._check_literal_arguments(apply, fn_def, path, r)
+
+            # Rule 18.1: at a compatible version, the imported one having it.
+            imported = getattr(self, "_fn_import_versions", {}).get(fn_def.namespace)
+            if imported and _version_key(fn_def.since) > _version_key(imported):
+                r.error(path, f"Function {fn_name!r} is in {fn_def.namespace!r} from version "
+                        f"{fn_def.since}; the model imports {imported} (rule 18.1)")
+
         # Recurse into arguments
         for k, arg in enumerate(apply.arguments):
             self._check_expression(arg, f"{path}.args[{k}]", fn_reg, imported_fn_ns, r)
+
+
+# The regular-expression functions: the pattern argument's position, and for
+# regex_extract the group's (rule 12.9).
+_REGEX_PATTERN = {"regex_matches": 1, "regex_replace": 1, "regex_extract": 1,
+                  "regex_split_part": 1, "regex_count": 1, "regex_find": 1}
+_REGEX_GROUP = {"regex_extract": 2}
+# Rule 12.10: the date functions' literal arguments, by name.
+_DATE_ARGUMENTS = ("zone", "pattern", "unit", "style")
+# number_to_string's styles (rule 12.10).
+_NUMBER_STYLES = ("java_double", "java_float")
+
+
+def _version_key(version: str) -> tuple:
+    try:
+        return tuple(int(p) for p in str(version).split("."))
+    except ValueError:
+        return ()
+
+
+def _literal_value(expr):
+    """An Expression literal's Python value, or None when it is not a literal."""
+    lit = getattr(expr, "literal", None)
+    if lit is None or getattr(expr, "apply", None) is not None or getattr(expr, "ref", None):
+        return None
+    for name in ("string_value", "int_value", "double_value", "float_value", "bool_value"):
+        v = getattr(lit, name, None)
+        if v is not None:
+            return v
+    return None
+
+
+def _check_literal_arguments_impl(apply, fn_def, path, r) -> None:
+    """Rules 12.8 (an argument the registry marks literal is an Expression
+    literal), 12.9 (a regular-expression pattern in the OMLE dialect, and
+    regex_extract's group at most its number of groups) and 12.10 (a date
+    function's zone, pattern and unit)."""
+    from ._regex import RegexError, check
+    _check_date_arguments(apply, fn_def, path, r)
+    # Arguments past the declared ones (a variadic tail) are not marked literal.
+    for k, (arg, spec) in enumerate(zip(apply.arguments, fn_def.positional_args, strict=False)):
+        if spec.literal and _literal_value(arg) is None:
+            r.error(f"{path}.args[{k}]",
+                    f"{fn_def.name}: argument {spec.name!r} must be a literal (rule 12.8)")
+    k = _REGEX_PATTERN.get(fn_def.name)
+    if k is None or k >= len(apply.arguments):
+        return
+    pattern = _literal_value(apply.arguments[k])
+    if not isinstance(pattern, str):
+        return                                   # 12.8 reported it
+    try:
+        groups = check(pattern)
+    except RegexError as e:
+        r.error(f"{path}.args[{k}]", f"{fn_def.name}: {e} (rule 12.9)")
+        return
+    g = _REGEX_GROUP.get(fn_def.name)
+    if g is not None and g < len(apply.arguments):
+        group = _literal_value(apply.arguments[g])
+        if isinstance(group, int) and not 0 <= group <= groups:
+            r.error(f"{path}.args[{g}]", f"{fn_def.name}: group {group}, but the pattern has "
+                    f"{groups} group(s) (rule 12.9)")
+
+
+def _check_date_arguments(apply, fn_def, path, r) -> None:
+    """Rule 12.10, for the functions of the datetime category."""
+    from ._datetime import (
+        DateArgumentError,
+        check_unit,
+        pattern_tokens,
+        zone_offset_minutes,
+    )
+    if fn_def.name in _REGEX_PATTERN:
+        return
+    for k, (arg, spec) in enumerate(zip(apply.arguments, fn_def.positional_args, strict=False)):
+        if not spec.literal or spec.name not in _DATE_ARGUMENTS:
+            continue
+        value = _literal_value(arg)
+        if not isinstance(value, str):
+            continue                             # 12.8 reported it
+        try:
+            if spec.name == "zone":
+                zone_offset_minutes(value)
+            elif spec.name == "pattern":
+                if not value and fn_def.name == "format_date":
+                    raise DateArgumentError("the pattern is empty (only parsing has the ISO form)")
+                pattern_tokens(value)
+            elif spec.name == "style":
+                if value not in _NUMBER_STYLES:
+                    raise DateArgumentError(f"style {value!r}: not one of "
+                                            f"{', '.join(_NUMBER_STYLES)}")
+            else:
+                check_unit(value)
+        except DateArgumentError as e:
+            r.error(f"{path}.args[{k}]", f"{fn_def.name}: {e} (rule 12.10)")
 
 
 def validate(model: OMLEModel, *, use_registry: bool = True) -> ValidationResult:

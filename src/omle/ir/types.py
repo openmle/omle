@@ -79,8 +79,8 @@ class Scalar:
         return cls(
             bool_value=d.get("bool_value"),
             int_value=(int_from_dict(d["int_value"]) if "int_value" in d else None),
-            float_value=d.get("float_value"),
-            double_value=d.get("double_value"),
+            float_value=_json_float(d.get("float_value")),
+            double_value=_json_float(d.get("double_value")),
             string_value=d.get("string_value"),
         )
 
@@ -162,6 +162,14 @@ class TensorValue:
     @classmethod
     def of_sparse(cls, s: "SparseTensor") -> "TensorValue":
         return cls(sparse=s)
+
+
+def _json_float(v):
+    """A float as JSON holds it: protobuf's JSON writes NaN and the
+    infinities as the strings "NaN", "Infinity" and "-Infinity"."""
+    if isinstance(v, str):
+        return float({"Infinity": "inf", "-Infinity": "-inf"}.get(v, v))
+    return v
 
 
 def ref_from_dict(raw) -> "str | NameRef":

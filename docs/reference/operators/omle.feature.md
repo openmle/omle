@@ -2,7 +2,7 @@
 
 _Feature preprocessing operators for OMLE._
 
-**Registry version:** 0.4
+**Registry version:** 0.5
 
 ## Operators
 
@@ -614,11 +614,13 @@ Map one or more categorical input columns to binary indicator matrices, one per 
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `categories` | tensor_like | yes |  |  |
-| `category_offsets` | tensor_like | yes |  |  |
-| `output_dtype` | string | no | FLOAT32 | `FLOAT32`, `FLOAT64`, `INT32`, `INT64` |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `categories` | tensor_like | yes |  |  |  |
+| `category_offsets` | tensor_like | yes |  |  |  |
+| `output_dtype` | string | no | FLOAT32 | `FLOAT32`, `FLOAT64`, `INT32`, `INT64` |  |
+| `on_unknown` | string | no | default | `default`, `error` | What a value that matches no category of its column gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
+| `on_missing` | string | no | default | `default`, `error` | What a missing value gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
 
 ### Validation Rules
 
@@ -632,6 +634,9 @@ Map one or more categorical input columns to binary indicator matrices, one per 
 - category_offsets must provide an integer tensor of shape [F + 1].
 - For logical input column j, its category list is categories[category_offsets[j] : category_offsets[j + 1]].
 - Each logical input column j is encoded independently into a binary indicator block of width K_j = category_offsets[j+1] - category_offsets[j].
+- If on_unknown is 'error', a value that matches no category of its column is a row error (README.md, Row Errors), whatever default the other attributes give; a missing value is not unknown.
+- If on_missing is 'error', a missing value is a row error, unless the categories (or keys) include the missing value itself, when it matches it.
+- on_unknown and on_missing need an import of omle.feature 0.5 or later (validation rule 17.8).
 
 ### Converter Notes
 
@@ -663,12 +668,14 @@ Map one or more categorical input columns to ordinal indices or precomputed nume
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `categories` | tensor_like | yes |  |  |
-| `category_offsets` | tensor_like | yes |  |  |
-| `encoded_values` | tensor_like | no |  |  |
-| `default_values` | tensor_like | no |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `categories` | tensor_like | yes |  |  |  |
+| `category_offsets` | tensor_like | yes |  |  |  |
+| `encoded_values` | tensor_like | no |  |  |  |
+| `default_values` | tensor_like | no |  |  |  |
+| `on_unknown` | string | no | default | `default`, `error` | What a value that matches no category of its column gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
+| `on_missing` | string | no | default | `default`, `error` | What a missing value gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
 
 ### Validation Rules
 
@@ -688,6 +695,9 @@ Map one or more categorical input columns to ordinal indices or precomputed nume
 - If default_values is present, default_values must provide a numeric tensor of shape [F] giving the per-feature fallback for unseen categories.
 - If default_values is present, encoded_values must also be present.
 - If encoded_values is present and an unseen category is encountered for logical input column f, default_values[f] is used when default_values is present; otherwise the result is missing or follows the runtime unknown-category policy.
+- If on_unknown is 'error', a value that matches no category of its column is a row error (README.md, Row Errors), whatever default the other attributes give; a missing value is not unknown.
+- If on_missing is 'error', a missing value is a row error, unless the categories (or keys) include the missing value itself, when it matches it.
+- on_unknown and on_missing need an import of omle.feature 0.5 or later (validation rule 17.8).
 
 ### Converter Notes
 
@@ -718,10 +728,12 @@ Map one or more nominal label inputs to integer identifiers.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `labels` | tensor_like | yes |  |  |
-| `label_offsets` | tensor_like | yes |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `labels` | tensor_like | yes |  |  |  |
+| `label_offsets` | tensor_like | yes |  |  |  |
+| `on_unknown` | string | no | default | `default`, `error` | What a value that matches no label gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
+| `on_missing` | string | no | default | `default`, `error` | What a missing value gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
 
 ### Validation Rules
 
@@ -737,6 +749,9 @@ Map one or more nominal label inputs to integer identifiers.
 - For logical input column j, its label list is labels[label_offsets[j] : label_offsets[j + 1]].
 - Each logical input column is encoded independently to one nominal integer-ID logical output column.
 - Encoded integer IDs are nominal identifiers and do not imply semantic order.
+- If on_unknown is 'error', a value that matches no label is a row error (README.md, Row Errors), whatever default the other attributes give; a missing value is not unknown.
+- If on_missing is 'error', a missing value is a row error, unless the categories (or keys) include the missing value itself, when it matches it.
+- on_unknown and on_missing need an import of omle.feature 0.5 or later (validation rule 17.8).
 
 ### Converter Notes
 
@@ -807,13 +822,15 @@ Map input values to output values by exact-match lookup.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `keys` | tensor_like | yes |  |  |
-| `values` | tensor_like | yes |  |  |
-| `default_value` | scalar | no |  |  |
-| `map_missing_to` | scalar | no |  |  |
-| `output_dtype` | string | yes |  |  |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `keys` | tensor_like | yes |  |  |  |
+| `values` | tensor_like | yes |  |  |  |
+| `default_value` | scalar | no |  |  |  |
+| `map_missing_to` | scalar | no |  |  |  |
+| `output_dtype` | string | yes |  |  |  |
+| `on_unknown` | string | no | default | `default`, `error` | What a value that matches no key gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
+| `on_missing` | string | no | default | `default`, `error` | What a missing value gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
 
 ### Validation Rules
 
@@ -823,6 +840,9 @@ Map input values to output values by exact-match lookup.
 - Lookup uses exact equality matching.
 - If no key matches, default_value is used when present; otherwise the result is missing.
 - If map_missing_to is present, missing input values map to that value.
+- If on_unknown is 'error', a value that matches no key is a row error (README.md, Row Errors), whatever default the other attributes give; a missing value is not unknown.
+- If on_missing is 'error', a missing value is a row error; map_missing_to must then be absent.
+- on_unknown and on_missing need an import of omle.feature 0.5 or later (validation rule 17.8).
 
 ### Converter Notes
 
@@ -852,13 +872,15 @@ Map one or more categorical input columns to precomputed target-encoding values.
 
 ### Attributes
 
-| Name | Type | Required | Default | Enum Values |
-|------|------|----------|---------|-------------|
-| `categories` | tensor_like | yes |  |  |
-| `category_offsets` | tensor_like | yes |  |  |
-| `encoded_values` | tensor_like | yes |  |  |
-| `default_values` | tensor_like | yes |  |  |
-| `target_kind` | string | yes |  | `regression`, `binary`, `multiclass` |
+| Name | Type | Required | Default | Enum Values | Description |
+|------|------|----------|---------|-------------|-------------|
+| `categories` | tensor_like | yes |  |  |  |
+| `category_offsets` | tensor_like | yes |  |  |  |
+| `encoded_values` | tensor_like | yes |  |  |  |
+| `default_values` | tensor_like | yes |  |  |  |
+| `target_kind` | string | yes |  | `regression`, `binary`, `multiclass` |  |
+| `on_unknown` | string | no | default | `default`, `error` | What a value that matches no category of its column gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
+| `on_missing` | string | no | default | `default`, `error` | What a missing value gives: 'default', what the operator's other rules say (a default value, a missing value); 'error', a row error (README.md, Row Errors). omle.feature 0.5. |
 
 ### Validation Rules
 
@@ -877,6 +899,9 @@ Map one or more categorical input columns to precomputed target-encoding values.
 - If an input value does not match any category or is missing, output uses the default_values for that logical input column.
 - If target_kind is 'regression' or 'binary', the output matrix has shape [N, F].
 - If target_kind is 'multiclass', the output has K columns per logical input column, concatenated in logical input column order.
+- If on_unknown is 'error', a value that matches no category of its column is a row error (README.md, Row Errors), whatever default the other attributes give; a missing value is not unknown.
+- If on_missing is 'error', a missing value is a row error, unless the categories (or keys) include the missing value itself, when it matches it.
+- on_unknown and on_missing need an import of omle.feature 0.5 or later (validation rule 17.8).
 
 ### Converter Notes
 

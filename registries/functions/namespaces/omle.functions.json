@@ -1,7 +1,7 @@
 {
   "name": "omle.functions",
-  "version": "0.2",
-  "description": "Standard elementwise expression functions for OMLE. Null is NaN in a numeric result. A string result has no null: where a function's result would be null, a string-valued one yields the empty string.",
+  "version": "0.3",
+  "description": "Standard elementwise expression functions for OMLE. Null is NaN in a numeric result and a null string in a string one (StringList.null_indices); an empty string is an ordinary value. A function's null rule says when its result is null.",
   "functions": [
     {
       "name": "cast",
@@ -34,6 +34,40 @@
         "A string cast to a numeric type is parsed as a decimal number; a string that does not parse yields null.",
         "A number cast to STRING is written as ECMAScript's Number.prototype.toString writes it: the shortest digits that read back to the same value, in plain notation for 1e-7 <= |x| < 1e21 (1, 2.5, 0.001, 100000) and as d.ddde+n or d.ddde-n otherwise (1e-7, 1.5e+21). NaN, a null, stays null.",
         "Null stays null."
+      ]
+    },
+    {
+      "name": "number_to_string",
+      "since": "0.3",
+      "category": "conversion",
+      "summary": "A number written as a string in a named style.",
+      "description": "Returns x as a framework writes it: style, a literal, names which.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "style",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "nominal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "style is \"java_double\" or \"java_float\" (validation rule 12.10).",
+        "\"java_double\" is Java's Double.toString (the JDK 19 and later definition): the shortest digits that read back as x, the ones cast to STRING writes; written plain for 1e-3 <= |x| < 1e7, with at least one digit after the point (1.0, 0.001, 100.5, 9999999.0), and otherwise as one digit, a point, at least one more digit, E and the exponent without a plus sign (1.0E7, 1.0E-4, 1.23456789E8, 4.9E-324). Zero is 0.0 or -0.0; +-infinity Infinity and -Infinity.",
+        "\"java_float\" is Java's Float.toString: x rounded to FLOAT32, then the shortest digits that read back as that float, laid out as \"java_double\" (0.1, 1.0E7, 3.4028235E38).",
+        "Java before JDK 19 writes about 0.3% of doubles with a seventeenth digit the shortest form does not need (1e23 as 9.999999999999999E22); the spec keeps the JDK 19 definition, which every runtime can compute.",
+        "Spark's CAST of a DOUBLE or FLOAT to STRING is it; an integer type is cast to STRING, which writes no point."
       ]
     },
     {
@@ -615,6 +649,122 @@
       "null_rule": "strict"
     },
     {
+      "name": "atan2",
+      "since": "0.3",
+      "category": "math",
+      "summary": "Elementwise two-argument arctangent.",
+      "description": "Returns the angle of the point (x, y) from the positive x axis, in radians in [-pi, pi], as C's and Java's atan2.",
+      "arguments": [
+        {
+          "name": "y",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(args)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The arguments are y, then x.",
+        "Signed zeros and infinities are as IEEE 754 defines them: atan2(0.0, -0.0) is pi, atan2(1, 0) is pi/2."
+      ]
+    },
+    {
+      "name": "asinh",
+      "since": "0.3",
+      "category": "math",
+      "summary": "Elementwise inverse hyperbolic sine.",
+      "description": "Returns the elementwise inverse hyperbolic sine of x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "acosh",
+      "since": "0.3",
+      "category": "math",
+      "summary": "Elementwise inverse hyperbolic cosine.",
+      "description": "Returns the elementwise inverse hyperbolic cosine of x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "x < 1 yields null."
+      ]
+    },
+    {
+      "name": "atanh",
+      "since": "0.3",
+      "category": "math",
+      "summary": "Elementwise inverse hyperbolic tangent.",
+      "description": "Returns the elementwise inverse hyperbolic tangent of x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "x = 1 and x = -1 yield +infinity and -infinity; |x| > 1 yields null."
+      ]
+    },
+    {
+      "name": "cbrt",
+      "since": "0.3",
+      "category": "math",
+      "summary": "Elementwise real cube root.",
+      "description": "Returns the real cube root of x: cbrt(-8) is -2, unlike pow(x, 1/3).",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float_if_numeric(x)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
       "name": "sinh",
       "since": "0.2",
       "category": "math",
@@ -1033,6 +1183,38 @@
       ]
     },
     {
+      "name": "between",
+      "since": "0.3",
+      "category": "comparison",
+      "summary": "Whether x lies in [lo, hi], both ends included.",
+      "description": "between(x, lo, hi) is and(greater_or_equal(x, lo), less_or_equal(x, hi)), with and's three-valued logic: a null end gives false where the other comparison is false, as SQL's BETWEEN. lo > hi gives false.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "lo",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "hi",
+          "kinds": [
+            "comparable"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "boolean",
+        "measure_level_rule": "flag"
+      },
+      "null_rule": "three_valued"
+    },
+    {
       "name": "and",
       "since": "0.1",
       "category": "boolean",
@@ -1171,6 +1353,43 @@
       ]
     },
     {
+      "name": "case_when",
+      "since": "0.3",
+      "category": "conditional",
+      "summary": "The value of the first condition that holds, else a default.",
+      "description": "Arguments are condition/value pairs followed by a default: case_when(c1, v1, c2, v2, ..., default). Returns the value of the first pair whose condition is true, or the default when none is. A null condition is not true: the next pair is tried, as in SQL's CASE WHEN. case_when(c, a, b) is if(c, a, b) except for a null c.",
+      "arguments": [
+        {
+          "name": "condition",
+          "kinds": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "value",
+          "kinds": [
+            "any"
+          ]
+        },
+        {
+          "name": "rest",
+          "kinds": [
+            "any"
+          ],
+          "variadic": true
+        }
+      ],
+      "returns": {
+        "type_rule": "same_as_non_null_result_values(args)",
+        "measure_level_rule": "same_as_non_null_result_values(args)"
+      },
+      "null_rule": "case_when",
+      "notes": [
+        "The arguments are an odd number, at least 3 (rule 12.13): the ones at even positions before the last are the conditions; the values and the default have a common type.",
+        "Only the conditions up to the first true one and the value selected (or the default) are evaluated, so a row error elsewhere is not one (Row Errors)."
+      ]
+    },
+    {
       "name": "coalesce",
       "since": "0.1",
       "category": "null",
@@ -1238,6 +1457,32 @@
       "null_rule": "is_missing"
     },
     {
+      "name": "nullif",
+      "since": "0.3",
+      "category": "null",
+      "summary": "Null where x equals y, else x.",
+      "description": "nullif(x, y) is null where equal(x, y) is true, and x otherwise: a null x gives null, and a null y gives x (equal is then null, not true), as SQL's NULLIF.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "comparable"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "comparable"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "same_as(x)",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "nullif"
+    },
+    {
       "name": "is_not_missing",
       "since": "0.1",
       "category": "null",
@@ -1256,6 +1501,44 @@
         "measure_level_rule": "flag"
       },
       "null_rule": "is_not_missing"
+    },
+    {
+      "name": "error_if",
+      "since": "0.3",
+      "category": "null",
+      "summary": "x, or a row error where a condition holds.",
+      "description": "Returns x where condition is false or null, and is a row error (README.md, Row Errors) where it is true, with message as its reason.",
+      "arguments": [
+        {
+          "name": "condition",
+          "kinds": [
+            "boolean"
+          ]
+        },
+        {
+          "name": "message",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        },
+        {
+          "name": "x",
+          "kinds": [
+            "any"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "same_as(x)",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "error_if",
+      "notes": [
+        "message, a literal, is what a runtime reports for the row.",
+        "A converter writes a framework's check on a row's input with it: Spark's ANSI CAST of a malformed string, a vector Spark refuses.",
+        "Inside if, a row error in the branch if does not take for the row is not one (README.md, Row Errors)."
+      ]
     },
     {
       "name": "map_values",
@@ -1348,6 +1631,60 @@
       "notes": [
         "A null argument yields null."
       ]
+    },
+    {
+      "name": "greatest",
+      "since": "0.3",
+      "category": "math",
+      "summary": "The largest of two or more numbers, nulls skipped.",
+      "description": "greatest(x1, x2, ...) is the largest argument that is not null; null only when every argument is null, as SQL's GREATEST. In a float column null is NaN, so a NaN argument is skipped. Where no argument is null it is max folded left to right.",
+      "arguments": [
+        {
+          "name": "x1",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "x2",
+          "kinds": [
+            "numeric"
+          ],
+          "variadic": true
+        }
+      ],
+      "returns": {
+        "type_rule": "numeric_promotion(args)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "skip_nulls"
+    },
+    {
+      "name": "least",
+      "since": "0.3",
+      "category": "math",
+      "summary": "The smallest of two or more numbers, nulls skipped.",
+      "description": "least(x1, x2, ...) is the smallest argument that is not null; null only when every argument is null, as SQL's LEAST. In a float column null is NaN, so a NaN argument is skipped. Where no argument is null it is min folded left to right.",
+      "arguments": [
+        {
+          "name": "x1",
+          "kinds": [
+            "numeric"
+          ]
+        },
+        {
+          "name": "x2",
+          "kinds": [
+            "numeric"
+          ],
+          "variadic": true
+        }
+      ],
+      "returns": {
+        "type_rule": "numeric_promotion(args)",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "skip_nulls"
     },
     {
       "name": "clip",
@@ -1525,7 +1862,8 @@
           "name": "length",
           "kinds": [
             "integer"
-          ]
+          ],
+          "optional": true
         }
       ],
       "returns": {
@@ -1536,6 +1874,7 @@
       "notes": [
         "start is 0-based and measured in Unicode code points.",
         "length is measured in Unicode code points.",
+        "Without length, the rest of the string.",
         "If start + length exceeds the string length, the result is truncated silently; a start at or past the end yields the empty string.",
         "Negative start or length yields null.",
         "SQL's SUBSTRING is 1-based and counts a negative position from the end; a converter translates it."
@@ -1576,6 +1915,689 @@
         "Matching is exact and case-sensitive.",
         "An empty search returns x unchanged."
       ]
+    },
+    {
+      "name": "regex_matches",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise regular-expression search.",
+      "description": "Returns true where pattern matches somewhere in x, as SQL RLIKE and REGEXP do.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        }
+      ],
+      "returns": {
+        "type_rule": "boolean",
+        "measure_level_rule": "flag"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The pattern is a literal (argument `literal`), in the OMLE regular expression dialect (docs/README.md, Regular Expressions); an invalid one makes the model invalid (validation rule 12.9).",
+        "The match may start anywhere: anchor it with ^ and $ to match the whole string."
+      ]
+    },
+    {
+      "name": "regex_replace",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise regular-expression replacement.",
+      "description": "Returns x with every non-overlapping match of pattern, scanned left to right, replaced by replacement, as SQL REGEXP_REPLACE does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        },
+        {
+          "name": "replacement",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The pattern is a literal (argument `literal`), in the OMLE regular expression dialect (docs/README.md, Regular Expressions); an invalid one makes the model invalid (validation rule 12.9).",
+        "In replacement, $n (n a digit, 0 the whole match) inserts group n's text, the empty string if the group took no part in the match, and $$ inserts $; every other character is itself. Java writes a literal $ as \\$ and Python a group as \\1: a converter translates.",
+        "Empty matches are replaced too: after a match ending at position e, the search goes on at e, and an empty match there counts even directly after a non-empty one (REGEXP_REPLACE('abc', 'b*', '-') is '-a--c-', as in Java, Python 3.7+ and JavaScript)."
+      ]
+    },
+    {
+      "name": "regex_extract",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise regular-expression group extraction.",
+      "description": "Returns the text group `group` matched in the first match of pattern in x, as SQL REGEXP_EXTRACT does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        },
+        {
+          "name": "group",
+          "kinds": [
+            "integer"
+          ],
+          "literal": true
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The pattern is a literal (argument `literal`), in the OMLE regular expression dialect (docs/README.md, Regular Expressions); an invalid one makes the model invalid (validation rule 12.9).",
+        "group 0 is the whole match. With no match, or a group that took no part in it, the result is the empty string.",
+        "A group greater than the pattern's number of groups makes the model invalid."
+      ]
+    },
+    {
+      "name": "regex_split_part",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise part of a string split by a regular expression.",
+      "description": "Splits x at every non-overlapping match of pattern, scanned left to right, and returns part `index`.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        },
+        {
+          "name": "index",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The pattern is a literal (argument `literal`), in the OMLE regular expression dialect (docs/README.md, Regular Expressions); an invalid one makes the model invalid (validation rule 12.9).",
+        "index is 0-based; a negative index counts from the end (-1 is the last part). An index outside the parts gives the empty string.",
+        "Empty parts are kept, trailing ones too, as SQL SPLIT(x, pattern, -1) gives them; an empty match at the start of x makes no leading empty part (Java 8's String.split).",
+        "SQL SPLIT(x, p)[i] is index i; ELEMENT_AT(SPLIT(x, p), i) and SPLIT_PART(x, d, i) are 1-based, SPLIT_PART's delimiter a literal string (the pattern is it with every metacharacter escaped): a converter translates."
+      ]
+    },
+    {
+      "name": "like",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise SQL LIKE pattern match.",
+      "description": "Returns true where x matches pattern as a whole, as SQL LIKE does: % matches any sequence of code points, _ any one, and \\ makes the next character literal.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "boolean",
+        "measure_level_rule": "flag"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Matching is case-sensitive. SQL ILIKE is like(lower(x), lower(pattern)), as Spark evaluates it.",
+        "A pattern ending in a lone \\ matches nothing, and \\ before any other character makes that character literal (Spark raises on both). LIKE ... ESCAPE 'c' with another escape character: a converter rewrites the pattern to use \\."
+      ]
+    },
+    {
+      "name": "ltrim",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise left trim.",
+      "description": "Returns x with leading space characters (U+0020) removed, as SQL LTRIM does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Other whitespace characters are kept, as in trim."
+      ]
+    },
+    {
+      "name": "rtrim",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise right trim.",
+      "description": "Returns x with trailing space characters (U+0020) removed, as SQL RTRIM does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Other whitespace characters are kept, as in trim."
+      ]
+    },
+    {
+      "name": "lpad",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise left padding.",
+      "description": "Returns x padded on the left with repetitions of pad to length code points, or its first length code points when x is longer, as SQL LPAD does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "length",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "pad",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "length is measured in Unicode code points; a length <= 0 gives the empty string.",
+        "The last repetition of pad is cut to fit. An empty pad leaves a shorter x unchanged."
+      ]
+    },
+    {
+      "name": "rpad",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise right padding.",
+      "description": "Returns x padded on the right with repetitions of pad to length code points, or its first length code points when x is longer, as SQL RPAD does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "length",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "pad",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "As lpad, on the right."
+      ]
+    },
+    {
+      "name": "find",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise substring position.",
+      "description": "Returns the 0-based position of the first occurrence of search in x at or after start, or -1 if there is none.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "search",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "start",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Positions are measured in Unicode code points; a negative start is 0.",
+        "An empty search is found at start, or at the end of x when start is past it.",
+        "SQL INSTR(x, s) is find(x, s, 0) + 1, and LOCATE(s, x, pos) 0 for pos < 1 and find(x, s, pos - 1) + 1 otherwise (1-based, 0 when not found): a converter translates."
+      ]
+    },
+    {
+      "name": "starts_with",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise prefix test.",
+      "description": "Returns true where x begins with prefix.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "prefix",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "boolean",
+        "measure_level_rule": "flag"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Matching is exact and case-sensitive; an empty prefix is always true."
+      ]
+    },
+    {
+      "name": "ends_with",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise suffix test.",
+      "description": "Returns true where x ends with suffix.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "suffix",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "boolean",
+        "measure_level_rule": "flag"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Matching is exact and case-sensitive; an empty suffix is always true."
+      ]
+    },
+    {
+      "name": "contains",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise substring test.",
+      "description": "Returns true where search occurs in x.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "search",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "boolean",
+        "measure_level_rule": "flag"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Matching is exact and case-sensitive; an empty search is always true."
+      ]
+    },
+    {
+      "name": "translate",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise character translation.",
+      "description": "Returns x with each code point that occurs in from replaced by the code point at the same position in to, or removed where to is shorter, as SQL TRANSLATE does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "from",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "to",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "A code point that occurs in from more than once is translated by its first occurrence.",
+        "Code points of to past the length of from are unused."
+      ]
+    },
+    {
+      "name": "initcap",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise capitalization of words.",
+      "description": "Returns x lowercased, with the first code point of each word mapped to title case, as SQL INITCAP does.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "A word is a maximal run of code points other than the space (U+0020); other whitespace does not separate words.",
+        "Lowercasing is lower's full mapping; the title case of the first code point is its Unicode simple titlecase mapping (Java's Character.toTitleCase)."
+      ]
+    },
+    {
+      "name": "reverse",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise string reversal.",
+      "description": "Returns x with its code points in reverse order.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "nominal"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "ascii",
+      "since": "0.3",
+      "category": "string",
+      "summary": "The code point of a string's first character.",
+      "description": "Returns the code point of the first character of x, or 0 for the empty string.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "nominal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The name is SQL's; the value is any code point, not only ASCII."
+      ]
+    },
+    {
+      "name": "chr",
+      "since": "0.3",
+      "category": "string",
+      "summary": "The string of one code point.",
+      "description": "Returns the one-code-point string of code point n, or null where n is not a code point (negative, past U+10FFFF, or a surrogate).",
+      "arguments": [
+        {
+          "name": "n",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "nominal"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "substring_index",
+      "since": "0.3",
+      "category": "string",
+      "summary": "x up to, or after, an occurrence of a delimiter.",
+      "description": "As SQL's SUBSTRING_INDEX: for count > 0, x up to (not including) the count-th occurrence of delim from the left; for count < 0, x after the |count|-th occurrence from the right; x itself when it has fewer occurrences; the empty string for count 0 or an empty delim.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "delim",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "count",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "nominal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The count-th occurrence is searched for one code point after the previous one's start (from the left) or before it (from the right), as SQL's does: occurrences may overlap (substring_index('aaa', 'aa', 2) finds them at 0 and 1)."
+      ]
+    },
+    {
+      "name": "levenshtein",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Edit distance between two strings.",
+      "description": "Returns the fewest insertions, deletions and substitutions of single code points that make x into y.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "y",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
+    },
+    {
+      "name": "regex_count",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise regular-expression match count.",
+      "description": "Returns the number of matches of pattern in x, found left to right without overlapping; after an empty match the search moves one code point on.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The pattern is a literal, in the OMLE regular expression dialect (validation rule 12.9)."
+      ]
+    },
+    {
+      "name": "regex_find",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise regular-expression position.",
+      "description": "Returns the 0-based code-point position of the first match of pattern in x, or -1 if there is none, as find does for a plain search.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The pattern is a literal, in the OMLE regular expression dialect (validation rule 12.9)."
+      ]
+    },
+    {
+      "name": "octet_length",
+      "since": "0.3",
+      "category": "string",
+      "summary": "Elementwise UTF-8 length in bytes.",
+      "description": "Returns the number of bytes of x in UTF-8.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict"
     },
     {
       "name": "in",
@@ -1738,6 +2760,769 @@
         "This version restricts x to TIME inputs.",
         "The result is in the range supported by the TIME value domain.",
         "x is already in seconds since midnight, so the result is x."
+      ]
+    },
+    {
+      "name": "year",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The year of a date or timestamp.",
+      "description": "Returns x's year, a signed integer (year 0 is 1 BCE), in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "quarter",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The quarter of a date or timestamp.",
+      "description": "Returns x's quarter, 1 to 4, in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "month",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The month of a date or timestamp.",
+      "description": "Returns x's month, 1 to 12, in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "day",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The day of the month of a date or timestamp.",
+      "description": "Returns x's day of the month, 1 to 31, in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "day_of_week",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The ISO day of the week of a date or timestamp.",
+      "description": "Returns x's ISO day of the week, 1 (Monday) to 7 (Sunday), in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "SQL's DAYOFWEEK counts from Sunday (day_of_week % 7 + 1), Spark's WEEKDAY from 0 (day_of_week - 1); a converter translates them.",
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "day_of_year",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The day of the year of a date or timestamp.",
+      "description": "Returns x's day of the year, 1 to 366, in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "week_of_year",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The ISO 8601 week of the year of a date or timestamp.",
+      "description": "Returns x's ISO 8601 week of the year, 1 to 53, in the proleptic Gregorian calendar.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "Weeks start on Monday, and week 1 is the one with the year's first Thursday, so the first days of January can be in week 52 or 53 of the year before.",
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version. A DATE x is a calendar day already, and zone does not apply."
+      ]
+    },
+    {
+      "name": "hour",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The hour of a timestamp.",
+      "description": "Returns x's hour, 0 to 23.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "minute",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The minute of a timestamp.",
+      "description": "Returns x's minute, 0 to 59.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "second",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The second of a timestamp.",
+      "description": "Returns x's second, 0 to 59, the fraction left out (there are no leap seconds).",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "ordinal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "date_add",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A date moved by a number of days.",
+      "description": "Returns the date days after x (before it, when days is negative).",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date"
+          ]
+        },
+        {
+          "name": "days",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "date",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "SQL's DATE_SUB(x, n) is date_add(x, -n)."
+      ]
+    },
+    {
+      "name": "add_months",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A date moved by a number of months.",
+      "description": "Returns the date months after x (before it, when months is negative), its day of the month kept, or the month's last day where that month is shorter.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date"
+          ]
+        },
+        {
+          "name": "months",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "date",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "add_months(2024-01-31, 1) is 2024-02-29; add_months(2024-02-29, 1) is 2024-03-29 (a month's last day is not kept as the last day, as in Spark 3 and later)."
+      ]
+    },
+    {
+      "name": "date_diff",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The days from one date to another.",
+      "description": "Returns the number of days from start to end: end - start, negative when end is earlier.",
+      "arguments": [
+        {
+          "name": "end",
+          "kinds": [
+            "date"
+          ]
+        },
+        {
+          "name": "start",
+          "kinds": [
+            "date"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "int64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "The argument order is SQL's DATEDIFF(end, start)."
+      ]
+    },
+    {
+      "name": "months_between",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The months from one date or timestamp to another.",
+      "description": "Returns the number of months from start to end, with a fraction for the part of a month left over, counted in months of 31 days.",
+      "arguments": [
+        {
+          "name": "end",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "start",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "float64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "With end and start read as calendar dates and times of day in zone: the whole months (end's year * 12 + month) - (start's year * 12 + month), when the two days of the month are equal or both the last day of their month; otherwise that plus ((end's day - start's day) * 86400 + end's second of the day - start's second of the day) / (31 * 86400), the seconds of the day with their fraction.",
+        "The result is not rounded: SQL's MONTHS_BETWEEN rounds it to 8 decimal places by default, and a converter does.",
+        "A DATE is its day's midnight.",
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "last_day",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The last day of a date's month.",
+      "description": "Returns the last day of x's month.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "date",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": []
+    },
+    {
+      "name": "date_trunc",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A date or timestamp truncated to a unit.",
+      "description": "Returns the start of the unit x is in: its year, quarter, month, ISO week (from Monday), day, hour, minute or second.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "unit",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "same_as(x)",
+        "measure_level_rule": "same_as(x)"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "unit is a literal, one of \"year\", \"quarter\", \"month\", \"week\", \"day\", \"hour\", \"minute\", \"second\" (validation rule 12.10). A DATE truncated to \"day\" or a finer unit is itself.",
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "make_date",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The date of a year, month and day.",
+      "description": "Returns the date year-month-day; null when there is no such day (month 13, February 30).",
+      "arguments": [
+        {
+          "name": "year",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "month",
+          "kinds": [
+            "integer"
+          ]
+        },
+        {
+          "name": "day",
+          "kinds": [
+            "integer"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "date",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": []
+    },
+    {
+      "name": "parse_date",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A date read from a string.",
+      "description": "Returns the date a string gives, by a pattern; null when it does not match or gives no day that exists.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "date",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "pattern, a literal, is in the date pattern dialect (README.md, Dates and Times; validation rule 12.10); without it, or when it is empty, the ISO form for dates the README defines, which reads a whole date and leaves out what follows it after a space or T. With a pattern, the whole string must match.",
+        "A pattern with a time of day or an offset reads them and gives the date of the day as written, the offset left out."
+      ]
+    },
+    {
+      "name": "parse_timestamp",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A timestamp read from a string.",
+      "description": "Returns the instant a string gives, by a pattern; null when it does not match or gives no time that exists.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "string"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "timestamp",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "pattern as parse_date's, but without it the ISO form for timestamps, the whole string read. A part the pattern leaves out is its least value: the day's midnight, the first of the month.",
+        "A string with an offset is read at that offset; one without it, in zone. zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version.",
+        "A fraction of a second past milliseconds is truncated."
+      ]
+    },
+    {
+      "name": "to_date",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The calendar day of a timestamp.",
+      "description": "Returns the date of the day x falls on, in zone.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "timestamp"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "date",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "to_timestamp",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The first instant of a date.",
+      "description": "Returns the instant of x's midnight, in zone.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date"
+          ]
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "timestamp",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "zone, a literal, is the time zone x is read in: \"UTC\" (the default) or a fixed offset, \"+HH:MM\" or \"-HH:MM\" up to 18:00 (validation rule 12.10). Named zones with daylight-saving rules are not in this version."
+      ]
+    },
+    {
+      "name": "unix_seconds",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A timestamp as seconds since the epoch.",
+      "description": "Returns the seconds from 1970-01-01T00:00:00Z to x, with their fraction.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "timestamp"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "float64",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "SQL's UNIX_TIMESTAMP gives whole seconds, rounded down: floor(unix_seconds(x))."
+      ]
+    },
+    {
+      "name": "from_unix_seconds",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "The timestamp a number of seconds since the epoch is.",
+      "description": "Returns the instant x seconds after 1970-01-01T00:00:00Z, rounded down to a millisecond.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "numeric"
+          ]
+        }
+      ],
+      "returns": {
+        "type_rule": "timestamp",
+        "measure_level_rule": "continuous"
+      },
+      "null_rule": "strict",
+      "notes": []
+    },
+    {
+      "name": "format_date",
+      "since": "0.3",
+      "category": "datetime",
+      "summary": "A date or timestamp written as a string, by a pattern.",
+      "description": "Returns x written by pattern, in the date pattern dialect (README.md, Dates and Times): each field as the dialect's table says it is written.",
+      "arguments": [
+        {
+          "name": "x",
+          "kinds": [
+            "date",
+            "timestamp"
+          ]
+        },
+        {
+          "name": "pattern",
+          "kinds": [
+            "string"
+          ],
+          "literal": true
+        },
+        {
+          "name": "zone",
+          "kinds": [
+            "string"
+          ],
+          "literal": true,
+          "optional": true
+        }
+      ],
+      "returns": {
+        "type_rule": "string",
+        "measure_level_rule": "nominal"
+      },
+      "null_rule": "strict",
+      "notes": [
+        "pattern, a literal, is in the date pattern dialect and not empty (validation rule 12.10).",
+        "A timestamp is written as its calendar date and time in zone; a DATE is its day's midnight, and an offset field writes zone's offset.",
+        "zone, a literal, as the other date functions': \"UTC\" (the default) or \"+HH:MM\" / \"-HH:MM\".",
+        "SQL's DATE_FORMAT(x, pattern) and FROM_UNIXTIME(seconds, pattern) are it; a converter writes a date or timestamp cast to a string with the patterns its framework uses."
       ]
     },
     {

@@ -38,10 +38,21 @@ class OMLEModel:
     # ── dict / JSON ───────────────────────────────────────────────────────────
 
     def to_dict(self) -> dict:
-        return obj_to_dict(self)
+        # Expressions as text, function names written against this model's
+        # imports.
+        from . import expression_text as et
+        with et.scope(et.FunctionScope.of_model(self.function_imports, self.functions)):
+            return obj_to_dict(self)
 
     @classmethod
     def from_dict(cls, d: dict) -> "OMLEModel":
+        from . import expression_text as et
+        with et.scope(et.FunctionScope.of_model(d.get("function_imports", []),
+                                                d.get("functions", []))):
+            return cls._from_dict(d)
+
+    @classmethod
+    def _from_dict(cls, d: dict) -> "OMLEModel":
         return cls(
             metadata=ModelMetadata.from_dict(d["metadata"]) if "metadata" in d
                 else ModelMetadata(),

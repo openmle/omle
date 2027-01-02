@@ -10,7 +10,11 @@ from . import bodies as _bodies
 from ._util import enum_from_dict, ints_from_dict, obj_to_dict, unwrap_list
 from .domain import ValueDomain
 from .enums import MeasureLevel, OutputRole
-from .expression import Expression
+from .expression import (
+    Expression,
+    expression_from_document,
+    expression_to_document,
+)
 from .interface import OutputBinding
 from .predicate import Predicate
 from .schema import NameRange
@@ -137,6 +141,9 @@ class Attribute:
     type: Optional[TensorType] = None
     expr: Optional[Expression] = None
     predicate: Optional[Predicate] = None
+    # The document's text when it did not parse, and the error (rule 12.12).
+    _expr_text: Optional[str] = field(default=None, repr=False, compare=False)
+    _expr_error: Optional[Exception] = field(default=None, repr=False, compare=False)
 
     def to_dict(self) -> dict:
         d: dict = {"name": self.name}
@@ -154,14 +161,19 @@ class Attribute:
         if self.type is not None:
             d["type"] = self.type.to_dict()
         if self.expr is not None:
-            d["expr"] = self.expr.to_dict()
+            d["expr"] = expression_to_document(self.expr)
+        elif self._expr_text is not None:
+            d["expr"] = self._expr_text                  # kept as read: it did not parse
         if self.predicate is not None:
             d["predicate"] = self.predicate.to_dict()
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "Attribute":
+        expr, text, error = (expression_from_document(d["expr"]) if "expr" in d
+                             else (None, None, None))
         return cls(
+            _expr_text=text, _expr_error=error,
             name=d.get("name", ""),
             i=d.get("i"),
             f32=d.get("f32"),
@@ -177,7 +189,7 @@ class Attribute:
             tensor=Tensor.from_dict(d["tensor"]) if "tensor" in d else None,
             sparse=SparseTensor.from_dict(d["sparse"]) if "sparse" in d else None,
             type=TensorType.from_dict(d["type"]) if "type" in d else None,
-            expr=Expression.from_dict(d["expr"]) if "expr" in d else None,
+            expr=expr,
             predicate=Predicate.from_dict(d["predicate"]) if "predicate" in d else None,
         )
 

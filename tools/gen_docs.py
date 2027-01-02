@@ -269,13 +269,19 @@ def _generate_function_namespace_doc(ns: dict) -> str:
             lines.append("")
 
         sig_parts = []
+        optional = []   # the optional arguments, which close the list
         for arg in args:
             aname = arg.get("name", "")
-            sig_parts.append(f"*{aname}..." if arg.get("variadic", False) else f"*{aname}*")
+            text = f"*{aname}*..." if arg.get("variadic", False) else f"*{aname}*"
+            (optional if arg.get("optional", False) else sig_parts).append(text)
         for p in opt_params:
             sig_parts.append(f"[{p.get('name', '')}=...]")
+        sig = ", ".join(sig_parts)
+        if optional:     # f(x[, pattern[, zone]])
+            sig += "".join(f"[{', ' if sig or k else ''}{a}" for k, a in enumerate(optional))
+            sig += "]" * len(optional)
         lines.append("```")
-        lines.append(f"{name}({', '.join(sig_parts)})")
+        lines.append(f"{name}({sig})")
         lines.append("```")
         lines.append("")
 
@@ -288,7 +294,9 @@ def _generate_function_namespace_doc(ns: dict) -> str:
                 aname = arg.get("name", "")
                 kinds = ", ".join(arg.get("kinds", []))
                 var = "yes" if arg.get("variadic", False) else "no"
-                lines.append(f"| `{aname}` | {kinds} | {var} |")
+                marks = [m for m in ("literal", "optional") if arg.get(m, False)]
+                label = f"`{aname}` ({', '.join(marks)})" if marks else f"`{aname}`"
+                lines.append(f"| {label} | {kinds} | {var} |")
             lines.append("")
 
         if opt_params:

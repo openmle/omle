@@ -46,6 +46,14 @@
         "variadic": {
           "type": "string",
           "minLength": 1
+        },
+        "literal": {
+          "type": "string",
+          "minLength": 1
+        },
+        "optional": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
@@ -122,6 +130,14 @@
         },
         "variadic": {
           "type": "boolean"
+        },
+        "literal": {
+          "type": "boolean",
+          "description": "The argument must be a literal (Expression.literal), known when the model loads: a regular expression a runtime compiles once, say."
+        },
+        "optional": {
+          "type": "boolean",
+          "description": "The argument may be left out, as may every argument after it, which are optional too."
         }
       }
     },

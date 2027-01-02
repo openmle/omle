@@ -29,7 +29,7 @@ from omle import (
 
 def _minimal_valid_model() -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.7.0", name="test"),
+        metadata=ModelMetadata(format_version="0.8.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=[OutputSpec(name="X", role=OutputRole.PREDICTION)],
     )
@@ -460,7 +460,7 @@ def _tree_model(default_child, children_index=(1, 2), kinds=None, ensemble=False
         node.tree_ensemble = TreeEnsemble(trees=[tree])
     else:
         node.tree = tree
-    return OMLEModel(metadata=ModelMetadata(format_version="0.7.0", name="test"),
+    return OMLEModel(metadata=ModelMetadata(format_version="0.8.0", name="test"),
                      inputs=[InputSpec(name="X")],
                      outputs=[OutputSpec(name="y", role=OutputRole.PREDICTION)],
                      nodes=[node])
@@ -520,7 +520,7 @@ def _imputed_model(*readers, field_names=("a_i", "b_i", "c_i")):
     from omle import NameRef  # noqa: F401  (used by callers)
     col = TensorType(dtype=DataType.FLOAT64, shape=[-1])
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.7.0", name="t"),
+        metadata=ModelMetadata(format_version="0.8.0", name="t"),
         inputs=[InputSpec(name=n, type=col) for n in ("a", "b", "c")],
         nodes=[Node(name="imp", inputs=[NodeInput(name=n) for n in ("a", "b", "c")],
                     outputs=[NodeOutput(name="m", field_names=list(field_names),
@@ -630,7 +630,7 @@ def test_take_slots_names_are_its_inputs_columns():
 # ── task types and node metadata (rules 16.0.1, 16.3.5-16.3.7, 19.5, 19.6) ──
 
 def _linear_model(task, *, outputs=None, post=None, metadata=None, frameworks=(),
-                  format_version="0.7.0"):
+                  format_version="0.8.0"):
     """Input x [N, 2] → a Linear node "lin" writing "y"."""
     from omle import Linear, PostTransform, SourceFramework
     return OMLEModel(
@@ -662,24 +662,6 @@ def test_a_linear_needs_a_task_type():
     from omle import TaskType
     result = validate(_linear_model(TaskType.TASK_TYPE_UNSPECIFIED), use_registry=False)
     assert any("16.3.5" in m for m in _messages(result))
-
-
-def test_a_0_6_linear_without_a_task_type_is_a_transform():
-    """0.6 wrote a linear transform with task_type unspecified: a 0.6 document
-    is read with 0.6's meaning, as a TRANSFORM, and checked as one."""
-    from omle import PostTransform, TaskType
-    for role in (OutputRole.TRANSFORMED_VALUE, OutputRole.OUTPUT_ROLE_UNSPECIFIED):
-        model = _linear_model(TaskType.TASK_TYPE_UNSPECIFIED, format_version="0.6.2",
-                              outputs=[NodeOutput(name="y", role=role)])
-        result = validate(model, use_registry=False)
-        assert result.is_valid, str(result)
-    model = _linear_model(TaskType.TASK_TYPE_UNSPECIFIED, format_version="0.6.2",
-                          outputs=[NodeOutput(name="y")], post=PostTransform.SOFTMAX)
-    assert any("post_transform" in m for m in _messages(validate(model, use_registry=False)))
-    # A 0.6 Linear whose output is a prediction had no task_type rule in 0.6.
-    model = _linear_model(TaskType.TASK_TYPE_UNSPECIFIED, format_version="0.6.2",
-                          outputs=[NodeOutput(name="y", role=OutputRole.PREDICTION)])
-    assert validate(model, use_registry=False).is_valid
 
 
 def test_a_transform_linear_predicts_nothing():

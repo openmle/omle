@@ -1,6 +1,8 @@
 """Tests for registry-based validation (operators.v1.json + functions.v1.json)."""
 
 
+import pytest
+
 from omle import (
     Apply,
     Attribute,
@@ -114,7 +116,7 @@ def test_function_registry_resolve_unknown():
 
 def _base_model(**kwargs) -> OMLEModel:
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.7.0", name="test"),
+        metadata=ModelMetadata(format_version="0.8.0", name="test"),
         inputs=[InputSpec(name="X")],
         outputs=kwargs.pop("outputs", [OutputSpec(name="X", role=OutputRole.PREDICTION)]),
         **kwargs,
@@ -510,9 +512,13 @@ def test_optional_outputs_set_the_output_count_range():
     probability, and an SVM gives probability or score, not both."""
     from omle.registry import load_operator_registry
     reg = load_operator_registry()
-    for op in ("Tree", "TreeEnsemble", "NeuralNetwork", "NaiveBayes", "KNN", "Clustering"):
+    for op in ("NeuralNetwork", "NaiveBayes", "KNN", "Clustering"):
         d = reg.get("omle.ml", op)
         assert (d.min_outputs, d.max_outputs) == (1, 2), op
+    # A tree also gives its leaves (omle.ml 0.5), and a regressor no probability.
+    for op in ("Tree", "TreeEnsemble"):
+        d = reg.get("omle.ml", op)
+        assert (d.min_outputs, d.max_outputs) == (1, 3), op
     # A classifier with probabilities or, without them, its decision values.
     for op in ("SVM", "Linear"):
         d = reg.get("omle.ml", op)
@@ -1031,7 +1037,7 @@ def test_function_body_valid_call():
 def _cast_model(n_in: int, n_out: int):
     from omle import DataType, TensorType
     return OMLEModel(
-        metadata=ModelMetadata(format_version="0.7.0", name="test"),
+        metadata=ModelMetadata(format_version="0.8.0", name="test"),
         operator_imports=[NamespaceImport(namespace="omle.core", version="0.4")],
         inputs=[InputSpec(name=f"x{k}", type=TensorType(dtype=DataType.FLOAT32, shape=[-1]))
                 for k in range(n_in)],
@@ -1049,3 +1055,180 @@ def test_cast_has_one_output_per_input():
     for n_in, n_out in ((3, 2), (1, 2)):
         errors = validate(_cast_model(n_in, n_out)).errors
         assert any("Cast: one output per input" in e.message for e in errors), errors
+
+
+# ── Literal arguments and regular expressions (rules 12.8, 12.9) ──────────────
+
+def _call_model(fn_name: str, *args, version="0.3"):
+    """A Derive calling fn_name on column c0 and the given arguments."""
+    node = Node(name="derive", domain="omle.core", op="Derive",
+                inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")],
+                attributes=[_attr("expr", expr=Expression(apply=Apply(
+                    function=fn_name, arguments=[Expression.from_ref("c0"), *args])))])
+    return _base_model(
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version=version)],
+        nodes=[node], outputs=[OutputSpec(name="y")])
+
+
+def _lit(v):
+    from omle.ir.types import Scalar
+    return Expression.from_literal(Scalar.string(v) if isinstance(v, str) else Scalar.int(v))
+
+
+@pytest.mark.parametrize("fn, args", [
+    ("regex_matches", [r"^\d+$"]), ("regex_replace", [r"(\w+)@", "$1 at "]),
+    ("regex_extract", [r"(a)(b)?", 2]), ("regex_split_part", [r",\s*", 1]),
+    ("like", ["a%b_"]), ("ltrim", []), ("rtrim", []), ("lpad", [5, "*"]), ("rpad", [5, "*"]),
+    ("find", ["x", 0]), ("starts_with", ["x"]), ("ends_with", ["x"]), ("contains", ["x"]),
+    ("translate", ["abc", "xy"]), ("initcap", []),
+])
+def test_the_string_functions_validate(fn, args):
+    result = validate(_call_model(fn, *[_lit(a) for a in args]))
+    assert result.is_valid, str(result)
+
+
+def test_a_pattern_must_be_a_literal():
+    result = validate(_call_model("regex_matches", Expression.from_ref("c1")))
+    assert any("12.8" in e.message and "pattern" in e.message for e in result.errors), str(result)
+
+
+@pytest.mark.parametrize("pattern, why", [
+    (r"(a)\1", "backreference"), (r"(?=a)", "lookahead"), (r"\p{L}", "\\p"),
+    ("[a", "not closed"), ("a**", "repetition of a repetition")])
+def test_a_pattern_outside_the_dialect_is_an_error(pattern, why):
+    result = validate(_call_model("regex_replace", _lit(pattern), _lit("")))
+    assert any("12.9" in e.message and why in e.message for e in result.errors), str(result)
+
+
+def test_regex_extract_group_beyond_the_patterns_groups():
+    result = validate(_call_model("regex_extract", _lit(r"(a)(b)"), _lit(3)))
+    assert any("group 3" in e.message for e in result.errors), str(result)
+
+
+def test_a_0_3_function_needs_the_0_3_namespace():
+    result = validate(_call_model("regex_matches", _lit("a"), version="0.2"))
+    assert not result.is_valid
+
+
+# ── Dates and times (rules 12.10, 12.11) ─────────────────────────────────────
+
+@pytest.mark.parametrize("fn, args", [
+    ("year", []), ("year", ["UTC"]), ("month", ["+05:30"]), ("day_of_week", ["-08:00"]),
+    ("week_of_year", []), ("hour", ["+18:00"]), ("date_add", [3]), ("add_months", [-1]),
+    ("date_diff", [0]), ("months_between", [0]), ("months_between", [0, "UTC"]),
+    ("last_day", []), ("date_trunc", ["week"]), ("date_trunc", ["hour", "+01:00"]),
+    ("make_date", [1, 2]), ("parse_date", []), ("parse_date", ["yyyy-MM-dd"]),
+    ("parse_date", [""]), ("parse_timestamp", ["dd/MM/yy HH:mm:ss.SSS XXX", "+02:00"]),
+    ("parse_timestamp", ["yyyy-MM-dd'T'HH:mm 'o''clock'"]), ("to_date", ["UTC"]),
+    ("to_timestamp", []), ("unix_seconds", []), ("from_unix_seconds", []),
+    ("substring", [1]), ("substring", [1, 2]),
+])
+def test_the_date_functions_validate(fn, args):
+    result = validate(_call_model(fn, *[_lit(a) for a in args]))
+    assert result.is_valid, str(result)
+
+
+@pytest.mark.parametrize("fn, args, why", [
+    ("year", ["America/Los_Angeles"], "zone"), ("year", ["+19:00"], "at most 18:00"),
+    ("hour", ["+5:00"], "zone"), ("hour", ["+05:60"], "at most"), ("to_date", ["utc"], "zone"),
+    ("parse_date", ["yyyy-MM-dd E"], "letter 'E'"), ("parse_date", ["yyy"], "'yyy'"),
+    ("parse_date", ["MMM d"], "'MMM'"), ("parse_date", ["'open"], "not closed"),
+    ("parse_timestamp", ["SSSSSSSSSS"], "'SSSSSSSSSS'"), ("date_trunc", ["decade"], "unit"),
+])
+def test_a_date_argument_outside_the_spec(fn, args, why):
+    result = validate(_call_model(fn, *[_lit(a) for a in args]))
+    assert any("12.10" in e.message and why in e.message for e in result.errors), str(result)
+
+
+def test_a_zone_must_be_a_literal():
+    result = validate(_call_model("year", Expression.from_ref("c1")))
+    assert any("12.8" in e.message and "zone" in e.message for e in result.errors), str(result)
+
+
+def test_a_required_argument_cannot_be_left_out():
+    result = validate(_call_model("date_add"))
+    assert any("at least 2" in e.message for e in result.errors), str(result)
+    result = validate(_call_model("year", _lit("UTC"), _lit("UTC")))
+    assert any("at most 2" in e.message for e in result.errors), str(result)
+
+
+def test_pattern_tokens():
+    from omle._datetime import pattern_tokens, zone_offset_minutes
+    assert pattern_tokens("dd/MM/yyyy'T'HH 'o''clock' ''") == [
+        ("d", 2), ("text", "/"), ("M", 2), ("text", "/"), ("y", 4), ("text", "T"), ("H", 2),
+        ("text", " "), ("text", "o'clock"), ("text", " "), ("text", "'")]
+    assert [zone_offset_minutes(z) for z in ("UTC", "+05:30", "-08:00", "+18:00")] == \
+        [0, 330, -480, 1080]
+
+
+# ── Row errors (rule 17.8, error_if) ─────────────────────────────────────────
+
+def _encoder_model(version, **policy):
+    from omle.ir.types import Scalar  # noqa: F401 - the attributes are strings
+    attrs = [_attr("categories", strings=["a", "b"]), _attr("category_offsets", ints=[0, 2])]
+    attrs += [_attr(k, s=v) for k, v in policy.items()]
+    node = Node(name="enc", domain="omle.feature", op="OrdinalEncoder",
+                inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")], attributes=attrs)
+    return _base_model(operator_imports=[NamespaceImport(namespace="omle.feature", version=version)],
+                       nodes=[node], outputs=[OutputSpec(name="y")])
+
+
+def test_on_unknown_needs_omle_feature_0_5():
+    assert validate(_encoder_model("0.5", on_unknown="error", on_missing="error")).is_valid
+    result = validate(_encoder_model("0.4", on_unknown="error"))
+    assert any("17.8" in e.message for e in result.errors), str(result)
+    assert validate(_encoder_model("0.4")).is_valid
+
+
+def test_on_unknown_takes_default_or_error():
+    result = validate(_encoder_model("0.5", on_unknown="ignore"))
+    assert any("on_unknown" in e.message for e in result.errors), str(result)
+
+
+def _error_if_model(message):
+    from omle.ir.types import Scalar
+    cond = Expression(apply=Apply(function="omle.functions.is_missing",
+                                  arguments=[Expression.from_ref("X")]))
+    expr = Expression(apply=Apply(function="omle.functions.error_if", arguments=[
+        cond, message, Expression.from_literal(Scalar.float(1.0))]))
+    node = Node(name="derive", domain="omle.core", op="Derive",
+                inputs=[NodeInput(name="X")], outputs=[NodeOutput(name="y")],
+                attributes=[_attr("expr", expr=expr)])
+    return _base_model(
+        operator_imports=[NamespaceImport(namespace="omle.core", version="0.2")],
+        function_imports=[NamespaceImport(namespace="omle.functions", version="0.3")],
+        nodes=[node], outputs=[OutputSpec(name="y")])
+
+
+def test_error_if_validates_and_its_message_is_a_literal():
+    assert validate(_error_if_model(_lit("a missing value"))).is_valid
+    result = validate(_error_if_model(Expression.from_ref("X")))
+    assert any("12.8" in e.message for e in result.errors), str(result)
+
+
+def test_a_qualified_name_gets_the_signature_checks():
+    """omle.functions.x was resolved, then left unchecked: its argument count,
+    literal arguments and version (converters always qualify)."""
+    result = validate(_call_model("omle.functions.date_add"))
+    assert any("at least 2" in e.message for e in result.errors), str(result)
+    result = validate(_call_model("omle.functions.regex_matches", Expression.from_ref("c1")))
+    assert any("12.8" in e.message for e in result.errors), str(result)
+    result = validate(_call_model("omle.functions.year", version="0.2"))
+    assert any("18.1" in e.message for e in result.errors), str(result)
+
+
+@pytest.mark.parametrize("fn, args, ok", [
+    ("omle.functions.format_date", ["yyyy-MM-dd'T'HH:mm:ss.SSSXXX"], True),
+    ("omle.functions.format_date", ["yyyy-MM-dd", "+05:30"], True),
+    ("omle.functions.format_date", [""], False),
+    ("omle.functions.format_date", ["MMM"], False),
+    ("omle.functions.number_to_string", ["java_double"], True),
+    ("omle.functions.number_to_string", ["java_float"], True),
+    ("omle.functions.number_to_string", ["python"], False),
+])
+def test_format_date_and_number_to_string(fn, args, ok):
+    result = validate(_call_model(fn, *[_lit(a) for a in args]))
+    assert result.is_valid == ok, str(result)
+    if not ok:
+        assert any("12.10" in e.message for e in result.errors)

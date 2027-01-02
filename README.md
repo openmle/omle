@@ -191,8 +191,8 @@ OMLE is developed as a set of focused open-source projects.
 | [`omle-runtime`](https://github.com/openmle/omle-runtime) | C++ / Python / Java | High-performance inference runtime |
 | [`omle-server`](https://github.com/openmle/omle-server) | C++ / Python | REST and gRPC inference server |
 | [`omle-spark`](https://github.com/openmle/omle-spark) | Scala / Python | Native OMLE scoring for Spark DataFrames |
-| [`omle.js`](https://github.com/openmle/omle.js) | TypeScript | Browser and Node.js loader, validator, and runtime |
-| [`omle-viewer`](https://github.com/openmle/omle-viewer) | TypeScript / Python | Interactive model visualization and debugging |
+| [`omle-viewer`](https://github.com/openmle/omle-viewer) | TypeScript / Python | Interactive model visualization and debugging, and [omle.js](https://github.com/openmle/omle-viewer/tree/main/omle.js), the browser and Node.js loader, validator, and runtime it is built on (npm `@openmle/omle`) |
+| [`omle-models`](https://github.com/openmle/omle-models) | Jupyter notebooks | Example models in the OMLE format, with the notebooks that export them |
 
 All projects are hosted under the [OpenMLE GitHub organization](https://github.com/openmle).
 

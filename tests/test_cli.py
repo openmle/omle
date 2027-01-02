@@ -14,7 +14,7 @@ def valid_model_file(tmp_path):
     import omle
     model = omle.OMLEModel(
         metadata=omle.ModelMetadata(
-            format_version="0.7.0",
+            format_version="0.8.0",
             name="iris_clf",
             producer="test",
             source_frameworks=[omle.SourceFramework(name="scikit-learn", version="1.4.0")],

@@ -5,7 +5,9 @@
   "parameter_conventions": {
     "arguments": "Positional inputs in declaration order.",
     "optional_parameters": "Optional named keyword arguments that follow the positional list and are passed by name, not by position.",
-    "variadic": "Only positional arguments may be variadic, and only the final positional argument may be variadic."
+    "variadic": "Only positional arguments may be variadic, and only the final positional argument may be variadic.",
+    "literal": "An argument marked literal must be an Expression literal, not a reference or a call: its value is known when the model loads (validation rule 12.8).",
+    "optional": "An argument marked optional may be left out, and so may every argument after it: all of them are optional. A function's notes say what it takes in their place."
   },
   "input_kinds": {
     "any": "Any scalar-like [N] column type.",
@@ -32,7 +34,10 @@
     "boolean": "Return BOOL.",
     "string": "Return STRING.",
     "int64": "Return INT64.",
-    "target_type": "Return the type named by the cast target_type argument."
+    "target_type": "Return the type named by the cast target_type argument.",
+    "date": "Return DATE.",
+    "timestamp": "Return TIMESTAMP.",
+    "float64": "Return FLOAT64."
   },
   "measure_level_rules": {
     "same_as(arg)": "Return the same measure level as arg.",
@@ -49,9 +54,13 @@
     "strict": "If any argument is null, the result is null.",
     "coalesce": "Return the first non-null argument; null if all are null.",
     "if_condition": "If condition is null, the result is null. Otherwise evaluate only the selected branch.",
+    "case_when": "A null condition is not true: the next pair is tried. Only the conditions up to the first true one and the selected value (or the default) are evaluated.",
     "is_missing": "Return true for null inputs, false otherwise.",
     "is_not_missing": "Return false for null inputs, true otherwise.",
-    "three_valued": "Boolean logic uses three-valued semantics. For AND and OR, null may be resolved when the other operand determines the result. Otherwise the result is null."
+    "three_valued": "Boolean logic uses three-valued semantics. For AND and OR, null may be resolved when the other operand determines the result. Otherwise the result is null.",
+    "error_if": "A null condition is not an error: the result is x. Otherwise a null x gives null.",
+    "nullif": "A null x gives null; a null y gives x.",
+    "skip_nulls": "Null arguments are left out; the result is null only when every argument is null."
   },
   "namespaces": []
 }

@@ -1,6 +1,6 @@
 {
   "name": "omle.ml",
-  "version": "0.4",
+  "version": "0.5",
   "description": "ML model operators for OMLE.",
   "operators": [
     {
@@ -36,13 +36,23 @@
           "shape_rule": "derived_from_body",
           "measure_level_rule": "CONTINUOUS",
           "domain_rule": "probability_0_1"
+        },
+        {
+          "name": "leaf",
+          "required": false,
+          "role_rule": "TRANSFORMED_VALUE",
+          "type_rule": "float64",
+          "shape_rule": "derived_from_body",
+          "measure_level_rule": "NOMINAL"
         }
       ],
       "doc": "Structured body fields are defined by the Tree proto message. The model consumes the flattened slot sequence formed by concatenating all input tensors in input order. Probability output is available when the body task_type is binary or multiclass classification.",
       "attributes": [],
       "validation_rules": [
         "Each input in xs must have leading row dimension N.",
-        "The tree body feature references are resolved against the flattened slot sequence formed by concatenating all inputs in order."
+        "The tree body feature references are resolved against the flattened slot sequence formed by concatenating all inputs in order.",
+        "The optional output leaf (omle.ml 0.5) is, for each row and tree, the number of the leaf the row reaches: the tree's LEAF nodes reachable from the root (node 0) through children, numbered from 0 in preorder, each branch's children visited in the order children_index lists them. A row sent to a leaf by a default_child gets that leaf's number.",
+        "leaf has shape [N]."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.tree.DecisionTreeClassifier; sklearn.tree.DecisionTreeRegressor; pyspark.ml.classification.DecisionTreeClassifier; pyspark.ml.regression.DecisionTreeRegressor; PMML TreeModel.",
@@ -83,13 +93,23 @@
           "shape_rule": "derived_from_body",
           "measure_level_rule": "CONTINUOUS",
           "domain_rule": "probability_0_1"
+        },
+        {
+          "name": "leaf",
+          "required": false,
+          "role_rule": "TRANSFORMED_VALUE",
+          "type_rule": "float64",
+          "shape_rule": "derived_from_body",
+          "measure_level_rule": "NOMINAL"
         }
       ],
       "doc": "Structured body fields are defined by the TreeEnsemble proto message. The model consumes the flattened slot sequence formed by concatenating all input tensors in input order. Probability output is available when the body task_type is binary or multiclass classification.",
       "attributes": [],
       "validation_rules": [
         "Each input in xs must have leading row dimension N.",
-        "The tree ensemble body feature references are resolved against the flattened slot sequence formed by concatenating all inputs in order."
+        "The tree ensemble body feature references are resolved against the flattened slot sequence formed by concatenating all inputs in order.",
+        "The optional output leaf (omle.ml 0.5) is, for each row and tree, the number of the leaf the row reaches: the tree's LEAF nodes reachable from the root (node 0) through children, numbered from 0 in preorder, each branch's children visited in the order children_index lists them. A row sent to a leaf by a default_child gets that leaf's number.",
+        "leaf has shape [N, T], T the number of trees, in the order trees lists them (every tree, whatever its tree_group)."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.ensemble.RandomForestClassifier/Regressor; sklearn.ensemble.ExtraTreesClassifier/Regressor; sklearn.ensemble.GradientBoostingClassifier/Regressor; sklearn.ensemble.HistGradientBoostingClassifier/Regressor; xgboost.Booster and the XGB* sklearn wrappers; lightgbm.Booster and the LGBM* sklearn wrappers; catboost.CatBoostClassifier/Regressor; pyspark.ml RandomForestClassificationModel/RandomForestRegressionModel/GBTClassificationModel/GBTRegressionModel; PMML MiningModel segmentation.",
@@ -152,7 +172,7 @@
       "converter_notes": [
         "Equivalent source operators: sklearn.linear_model.LinearRegression/Ridge/Lasso/ElasticNet/LogisticRegression/SGDClassifier/SGDRegressor; sklearn.linear_model.BayesianRidge and ARDRegression for the Bayesian posterior fields; pyspark.ml LinearRegressionModel/LogisticRegressionModel/GeneralizedLinearRegressionModel/LinearSVCModel; PMML RegressionModel and GeneralRegressionModel; statsmodels OLS/WLS/GLS/RLM/QuantReg, GLM/GEE/GLMGam (the inverse link as post_transform where one exists, else a Derive after the node), Logit/Probit/MNLogit and the count models, each from its design matrix; as a linear transform (task_type TRANSFORM): sklearn.decomposition.PCA/IncrementalPCA/SparsePCA, pyspark.ml PCAModel/DCT and random-projection LSH.",
         "Coverage notes: exact for coefficients and intercept. Probability output is available when the body task_type is binary or multiclass classification. weight_covariance and noise_precision carry the Bayesian posterior and are optional.",
-        "Lowering notes: keep the source framework's coefficient layout \u2014 1-D for regression and binary classification, 2-D [n_classes, n_features] for multiclass \u2014 and let n_outputs follow from it.",
+        "Lowering notes: keep the source framework's coefficient layout — 1-D for regression and binary classification, 2-D [n_classes, n_features] for multiclass — and let n_outputs follow from it.",
         "Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required."
       ]
     },
@@ -214,7 +234,7 @@
       "converter_notes": [
         "Equivalent source operators: sklearn.svm.SVC/SVR/NuSVC/NuSVR/LinearSVC/LinearSVR; pyspark.ml.classification.LinearSVCModel; PMML SupportVectorMachineModel.",
         "Coverage notes: exact for support vectors, dual coefficients and intercepts. Use the linear body for LinearSVC/LinearSVR and the kernel body for the kernel-based estimators. Probability output requires Platt scaling parameters prob_a and prob_b, which are present only when the source estimator was fitted with probability estimation enabled.",
-        "Lowering notes: the multiclass decomposition follows from the parameters' layout \u2014 sklearn SVC's one-vs-one is a KernelSVM with n_support in libsvm's layout, LinearSVC's one-vs-rest a row of coefficients per class.",
+        "Lowering notes: the multiclass decomposition follows from the parameters' layout — sklearn SVC's one-vs-one is a KernelSVM with n_support in libsvm's layout, LinearSVC's one-vs-rest a row of coefficients per class.",
         "Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required."
       ]
     },
@@ -264,7 +284,7 @@
       "converter_notes": [
         "Equivalent source operators: sklearn.neural_network.MLPClassifier/MLPRegressor; pyspark.ml.classification.MultilayerPerceptronClassificationModel; PMML NeuralNetwork.",
         "Coverage notes: exact for dense feed-forward layers with per-layer activations. Limited to fully connected layers; convolutional, recurrent and attention architectures are out of scope for this operator.",
-        "Lowering notes: NeuralNetwork has no post_transform field \u2014 the output activation is carried by the final layer's activation instead, so emit SOFTMAX or LOGISTIC there rather than as a separate transform.",
+        "Lowering notes: NeuralNetwork has no post_transform field — the output activation is carried by the final layer's activation instead, so emit SOFTMAX or LOGISTIC there rather than as a separate transform.",
         "Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required."
       ]
     },
@@ -420,7 +440,7 @@
       "converter_notes": [
         "Equivalent source operators: sklearn.ensemble.IsolationForest; sklearn.neighbors.LocalOutlierFactor; sklearn.covariance.EllipticEnvelope; sklearn.svm.OneClassSVM and sklearn.linear_model.SGDOneClassSVM via the one_class_svm body; PMML AnomalyDetectionModel.",
         "Coverage notes: exact for the fitted detector state. One structured operator covers every family; the specific algorithm is selected by the body variant. The common output contract is prediction, score, and optional decision_value.",
-        "Lowering notes: set mode to distinguish outlier detection (the training set may contain anomalies) from novelty detection, and set raw_score_polarity to record whether higher or lower raw scores mean more abnormal \u2014 these differ between source libraries and cannot be inferred from the scores alone.",
+        "Lowering notes: set mode to distinguish outlier detection (the training set may contain anomalies) from novelty detection, and set raw_score_polarity to record whether higher or lower raw scores mean more abnormal — these differ between source libraries and cannot be inferred from the scores alone.",
         "Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required."
       ]
     },
@@ -604,11 +624,12 @@
         "Neighbours are ordered by distance, a tie by training row; k_neighbors takes the first n_neighbors, radius those within radius.",
         "weights = distance weighs each neighbour 1 / d, except that when any neighbour of a row is at distance 0 those neighbours weigh 1 and the others 0 (scikit-learn's rule). Regression is the weighted mean of the targets (the plain mean for uniform weights); classification the class of the largest total weight, a tie going to the smaller class index, with the probabilities each class's share of the weight.",
         "A row with no neighbour (radius mode): a classifier with outlier_label predicts that class (probability 1 for it); otherwise empty_neighbor_policy = default_value gives default_target and error is an error.",
-        "A classifier may declare a second output, probability: those class probabilities, [N, K] in the order of the class labels. A regressor has no probability output."
+        "A classifier may declare a second output, probability: those class probabilities, [N, K] in the order of the class labels. A regressor has no probability output.",
+        "For metric = 'haversine', D must be 2, each row [latitude, longitude] in radians, and the distance between rows a and b is 2 arcsin(sqrt(sin^2((b_lat - a_lat) / 2) + cos(a_lat) cos(b_lat) sin^2((b_lon - a_lon) / 2))), the great-circle distance on the unit sphere (scikit-learn's haversine). It takes no metric_params."
       ],
       "converter_notes": [
         "Equivalent source operators: sklearn.neighbors.KNeighborsClassifier/KNeighborsRegressor/RadiusNeighborsClassifier/RadiusNeighborsRegressor. sklearn.neighbors.NearestCentroid could be represented as k = 1 over class centroids, but no converter emits it today.",
-        "Coverage notes: exact for the fitted reference dataset, distance metric and weighting. KNN is a generic operator \u2014 it has no dedicated proto body, so all fitted state travels as typed attributes and tensor references. Structured probability or score outputs may be added if OMLE standardizes KNN auxiliary outputs.",
+        "Coverage notes: exact for the fitted reference dataset, distance metric and weighting. KNN is a generic operator — it has no dedicated proto body, so all fitted state travels as typed attributes and tensor references. Structured probability or score outputs may be added if OMLE standardizes KNN auxiliary outputs.",
         "Lowering notes: store the fitted reference dataset and target values as tensor entries, inline tensors, or sparse tensors; large reference sets should use tensor_ref so they are shared rather than duplicated.",
         "Lowering notes: the model consumes the flattened slot sequence formed by concatenating all inputs in order. Inserting an explicit Concat node first is permitted but not required."
       ]
